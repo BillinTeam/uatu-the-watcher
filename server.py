@@ -27,7 +27,7 @@ OVERVIEW_TTL = 60  # segundos de caché de `gh pr list`
 JOBS = {}            # key -> job
 JOBS_LOCK = threading.Lock()
 QUEUE = queue.Queue()
-CACHE = {"rows": None, "mine": None, "at": 0.0, "error": None}
+CACHE = {"rows": None, "mine": None, "published": None, "at": 0.0, "error": None}
 CACHE_LOCK = threading.Lock()
 # Setup: comprobaciones cacheadas y la tarea larga en curso (importar o probar la voz), que va en
 # su propio hilo para no esperar detrás de una revisión de 4 minutos.
@@ -53,7 +53,7 @@ def fresh_pending_draft(repo: str, number: int, head=None):
     return draft
 
 
-def enqueue(repo: str, number: int, full: bool) -> dict:
+def enqueue(repo: str, number: int, full: bool, notes: str = "") -> dict:
     key = uatu.state_key(repo, number)
     if not full:
         draft = fresh_pending_draft(repo, number)
@@ -65,21 +65,21 @@ def enqueue(repo: str, number: int, full: bool) -> dict:
         job = JOBS.get(key)
         if job and job["status"] in ("queued", "running"):
             return job
-        job = {"key": key, "repo": repo, "number": number, "full": full, "status": "queued",
+        job = {"key": key, "repo": repo, "number": number, "full": full, "notes": notes, "status": "queued",
                "queued_at": uatu.now(), "started_at": None, "finished_at": None, "message": None}
         JOBS[key] = job
     QUEUE.put(job)
     return job
 
 
-def enqueue_self(repo: str, number: int) -> dict:
+def enqueue_self(repo: str, number: int, notes: str = "") -> dict:
     """Revisión de una PR mía: mismo hilo y misma cola que las del equipo (comparten el clon)."""
     key = uatu.state_key(repo, number)
     with JOBS_LOCK:
         job = JOBS.get(key)
         if job and job["status"] in ("queued", "running"):
             return job
-        job = {"key": key, "repo": repo, "number": number, "kind": "self", "full": True, "status": "queued",
+        job = {"key": key, "repo": repo, "number": number, "kind": "self", "full": True, "notes": notes, "status": "queued",
                "queued_at": uatu.now(), "started_at": None, "finished_at": None, "message": None}
         JOBS[key] = job
     QUEUE.put(job)
@@ -95,13 +95,13 @@ def worker() -> None:
             if job.get("kind") == "self":
                 if pr["author"]["login"] != uatu.ME:
                     raise uatu.Skip(f"la PR es de {pr['author']['login']}, no tuya")
-                review = uatu.self_review(pr)
+                review = uatu.self_review(pr, job.get("notes") or "")
                 n = len(review["findings"])
                 job["status"], job["message"] = "done", f"{n} punto{'' if n == 1 else 's'} que arreglar"
                 continue
             if not job["full"] and fresh_pending_draft(job["repo"], job["number"], pr["headRefOid"]):
                 raise uatu.Skip("ya hay un borrador pendiente para este commit; ábrelo o descártalo")
-            draft = uatu.make_draft(pr, force_full=job["full"])
+            draft = uatu.make_draft(pr, force_full=job["full"], notes=job.get("notes") or "")
             job["status"] = "done"
             job["message"] = f"{len(draft['comments'])} comentarios en el borrador"
         except uatu.Skip as skip:
@@ -180,14 +180,15 @@ def overview(force: bool = False) -> list:
 
 
 def load_lists(force: bool = False):
-    """(PRs del equipo, mis PRs en borrador), de la caché si sigue fresca."""
+    """(PRs del equipo, mis PRs en borrador, mis PRs publicadas), de la caché si sigue fresca."""
     with CACHE_LOCK:
         fresh = CACHE["rows"] is not None and time.time() - CACHE["at"] < OVERVIEW_TTL
         if fresh and not force:
-            return CACHE["rows"], CACHE["mine"]
-        rows, mine = uatu.overview(), uatu.my_overview()
-        CACHE.update(rows=rows, mine=mine, at=time.time())
-        return rows, mine
+            return CACHE["rows"], CACHE["mine"], CACHE["published"]
+        rows = uatu.overview()
+        mine, published = uatu.my_overview()
+        CACHE.update(rows=rows, mine=mine, published=published, at=time.time())
+        return rows, mine, published
 
 
 # ----------------------------------------------------------------- diff de la PR
@@ -214,7 +215,8 @@ def pr_diff(repo: str, number: int, base_ref: str, head: str) -> str:
 # ----------------------------------------------------------------- HTTP
 
 DRAFT_RE = re.compile(r"^/api/drafts/([A-Za-z0-9._-]+)/(\d+)(?:/(publish|discard|create|comments)(?:/(\d+))?)?$")
-PR_RE = re.compile(r"^/api/prs/([A-Za-z0-9._-]+)/(\d+)/(conversation|approve|react|diff)$")
+PR_RE = re.compile(r"^/api/prs/([A-Za-z0-9._-]+)/(\d+)/(conversation|approve|react|diff|own|reply|comment)$")
+TEMPLATE_RE = re.compile(r"^/api/templates(?:/([a-z-]+))?$")
 SETUP_RE = re.compile(r"^/api/setup(?:/(checks|voice/import|voice/preview))?$")
 SELF_RE = re.compile(r"^/api/self/([A-Za-z0-9._-]+)/(\d+)$")
 
@@ -285,9 +287,14 @@ class Handler(BaseHTTPRequestHandler):
         m = PR_RE.match(path)
         if m and m.group(3) == "conversation":
             return self.handle_api(lambda: self.get_conversation(m.group(1), int(m.group(2))))
+        if m and m.group(3) == "own":
+            return self.handle_api(lambda: self.get_own(m.group(1), int(m.group(2))))
         if m and m.group(3) == "diff":
             head = dict(p.split("=", 1) for p in query.split("&") if "=" in p).get("head")
             return self.handle_api(lambda: self.get_diff(m.group(1), int(m.group(2)), head))
+        t = TEMPLATE_RE.match(path)
+        if t:
+            return self.handle_api(lambda: self.get_template(t.group(1)))
         self.send_json({"error": "no encontrado"}, 404)
 
     def do_POST(self):
@@ -310,6 +317,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.handle_api(lambda: self.post_approve(m.group(1), int(m.group(2))))
         if m and m.group(3) == "react":
             return self.handle_api(lambda: self.post_react(m.group(1)))
+        if m and m.group(3) in ("reply", "comment"):
+            return self.handle_api(lambda: self.post_own_comment(m.group(1), int(m.group(2)), m.group(3) == "reply"))
         m = DRAFT_RE.match(path)
         if m and m.group(3) == "publish":
             return self.handle_api(lambda: self.post_publish(m.group(1), int(m.group(2))))
@@ -326,12 +335,18 @@ class Handler(BaseHTTPRequestHandler):
         m = DRAFT_RE.match(path)
         if m and m.group(3) == "comments" and m.group(4):
             return self.handle_api(lambda: self.delete_comment(m.group(1), int(m.group(2)), int(m.group(4))))
+        t = TEMPLATE_RE.match(path)
+        if t and t.group(1):
+            return self.handle_api(lambda: self.delete_template(t.group(1)))
         self.send_json({"error": "no encontrado"}, 404)
 
     def do_PUT(self):
         path = self.path.partition("?")[0]
         if path == "/api/setup":
             return self.handle_api(self.put_setup)
+        t = TEMPLATE_RE.match(path)
+        if t and t.group(1):
+            return self.handle_api(lambda: self.put_template(t.group(1)))
         m = SELF_RE.match(path)
         if m:
             return self.handle_api(lambda: self.put_self(m.group(1), int(m.group(2))))
@@ -346,9 +361,9 @@ class Handler(BaseHTTPRequestHandler):
         config = {"repos": uatu.CONFIG.get("repos") or [], "me": uatu.ME, "org": uatu.ORG,
                   "name": uatu.CONFIG.get("name"), "max_prs_per_run": uatu.CONFIG["max_prs_per_run"]}
         if not uatu.is_ready():
-            return {"ready": False, "prs": [], "mine": [], "jobs": {}, "config": config, "generated_at": uatu.now()}
-        rows, mine = load_lists(force)
-        return {"ready": True, "prs": rows, "mine": mine, "jobs": jobs_snapshot(), "config": config,
+            return {"ready": False, "prs": [], "mine": [], "mine_published": [], "jobs": {}, "config": config, "generated_at": uatu.now()}
+        rows, mine, published = load_lists(force)
+        return {"ready": True, "prs": rows, "mine": mine, "mine_published": published, "jobs": jobs_snapshot(), "config": config,
                 "generated_at": uatu.now()}
 
     def put_setup(self):
@@ -401,7 +416,15 @@ class Handler(BaseHTTPRequestHandler):
         repo, number = body.get("repo"), body.get("number")
         if repo not in uatu.CONFIG["repos"] or not isinstance(number, int):
             raise ApiError(400, "repo o número de PR inválidos")
-        return {"job": enqueue(repo, number, bool(body.get("full")))}
+        return {"job": enqueue(repo, number, bool(body.get("full")), self.notes(body))}
+
+    @staticmethod
+    def notes(body) -> str:
+        """Indicaciones extra de «Revisar con indicaciones…»: texto libre, con tope."""
+        try:
+            return uatu.clean_notes(body.get("notes"))
+        except ValueError as err:
+            raise ApiError(400, str(err))
 
     def post_review_all(self):
         rows = uatu.pending_rows(overview(force=True))
@@ -419,7 +442,7 @@ class Handler(BaseHTTPRequestHandler):
         repo, number = body.get("repo"), body.get("number")
         if repo not in uatu.CONFIG["repos"] or not isinstance(number, int):
             raise ApiError(400, "repo o número de PR inválidos")
-        return {"job": enqueue_self(repo, number)}
+        return {"job": enqueue_self(repo, number, self.notes(body))}
 
     def get_self(self, repo, number):
         """La última revisión propia de la PR, con el texto para el agente ya montado."""
@@ -506,6 +529,60 @@ class Handler(BaseHTTPRequestHandler):
         if not node_id or content not in uatu.REACTIONS:
             raise ApiError(400, "hace falta el comentario y una reacción válida")
         return {"reactions": uatu.react(node_id, content, bool(body.get("on", True)))}
+
+    # --- mis PRs publicadas: lo que me han dicho, y contestar
+    def get_own(self, repo, number):
+        """Reviews, hilos y comentarios generales de una PR mía (en vivo); los marca como vistos."""
+        if repo not in uatu.CONFIG["repos"]:
+            raise ApiError(400, "repo inválido")
+        try:
+            conv = uatu.get_own_conversation(repo, number)
+        except ValueError as err:
+            raise ApiError(409, str(err))
+        invalidate()
+        return conv
+
+    def post_own_comment(self, repo, number, reply):
+        """Publica en GitHub, con mi cuenta y al momento: una respuesta en un hilo (`reply`, con el
+        id del comentario que lo abre) o un comentario general. Sólo en PRs mías."""
+        if repo not in uatu.CONFIG["repos"]:
+            raise ApiError(400, "repo inválido")
+        body = self.read_body()
+        try:
+            if reply:
+                comment_id = body.get("comment_id")
+                if not isinstance(comment_id, int):
+                    raise ApiError(400, "falta el comentario al que contestas")
+                uatu.reply_thread(repo, number, comment_id, body.get("body"))
+            else:
+                uatu.comment_pr(repo, number, body.get("body"))
+        except ValueError as err:
+            raise ApiError(409, str(err))
+        invalidate()
+        return {"ok": True}
+
+    # --- plantillas: lo que configura la revisión, con copia personal en profile/prompts/
+    @staticmethod
+    def template_id(tid):
+        if tid not in uatu.TEMPLATES:
+            raise ApiError(404, "no existe esa plantilla")
+        return tid
+
+    def get_template(self, tid):
+        if not tid:
+            return {"templates": uatu.list_templates()}
+        return uatu.template_detail(self.template_id(tid))
+
+    def put_template(self, tid):
+        """Guarda la copia personal. El fichero lo decide el id: del cliente no llega ninguna ruta."""
+        tid = self.template_id(tid)
+        try:
+            return uatu.save_template(tid, self.read_body().get("content"))
+        except ValueError as err:
+            raise ApiError(400, str(err))
+
+    def delete_template(self, tid):
+        return uatu.reset_template(self.template_id(tid))
 
     def post_discard(self, repo, number):
         draft = self.get_draft(repo, number)

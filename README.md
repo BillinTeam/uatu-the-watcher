@@ -33,8 +33,8 @@ La primera vez la web abre en **Setup** y no revisa nada hasta completarlo:
    «Probar voz» (cuatro comentarios de ejemplo escritos con esa voz, unos céntimos) y guardas.
 4. **Elogios, firma, topes y modelo**: en blanco se usa el valor del equipo.
 
-Todo se guarda en `profile/` (`config.json` y `voice.md`), que está en `.gitignore`: lo tuyo no
-viaja con el repo. Se puede volver a Setup cuando se quiera desde el botón de la cabecera, o con
+Todo se guarda en `profile/` (`config.json`, `voice.md` y, si las tocas, tus copias de las
+plantillas en `profile/prompts/`), que está en `.gitignore`: lo tuyo no viaja con el repo. Se puede volver a Setup cuando se quiera desde el botón de la cabecera, o con
 `python3 uatu.py setup` (`--import-voice` destila la voz por consola). Los comentarios que ya haya
 publicado UATU con tu cuenta también cuentan como historial: son tu voz.
 
@@ -58,7 +58,11 @@ en primer plano que abra el navegador: `python3 server.py`.
    todas las PRs candidatas por repo y su estado: *sin revisar*, *commits nuevos*, *al día*
    o *borrador listo*.
 2. **Revisar** encola la PR; un único hilo las procesa de una en una (1–4 min cada una).
-   **Revisar pendientes** encola hasta `max_prs_per_run` de golpe.
+   **Revisar pendientes** encola hasta `max_prs_per_run` de golpe. La flecha a la derecha del
+   botón despliega **Revisar con indicaciones…**: una ventana donde escribes a qué quieres que se
+   preste especial atención en esa PR (hasta 2000 caracteres). Se suman a la revisión de siempre,
+   sólo esa vez; quedan a la vista en el borrador y no se publican. Vale igual en «Revisar delta»,
+   «Revisar de nuevo» y en Mis PRs; por consola, `--notes "..."`.
 3. **Ver borrador** abre con la tarjeta **Qué hace esta PR** (qué resuelve, qué toca, lo que la
    descripción del autor no cuenta y, en un delta, qué cambió desde la última revisión) y después
    enseña cada comentario con el código señalado. Puedes editar el texto,
@@ -92,8 +96,9 @@ Los borradores publicados o descartados se pueden seguir consultando en sólo le
 
 ### Mis PRs: revisar lo mío antes de pedir revisión
 
-El botón **Mis PRs** de la cabecera (URL `#mias`) lista tus PRs abiertas **en borrador** (autor tú,
-`isDraft`) en los repos observados. **Revisar** las pasa por `claude` con las mismas normas que las
+El botón **Mis PRs** de la cabecera (URL `#mias`) lista tus PRs abiertas en los repos observados,
+en dos bloques: arriba las que están **en borrador** y debajo las **publicadas** (ver más abajo).
+En las de borrador, **Revisar** las pasa por `claude` con las mismas normas que las
 del equipo (`AGENTS.md`, reglas, skills, Code Agreements) pero con otro prompt
 (`prompts/self-review.md`): no hay voz ni elogios, y cada hallazgo es una orden de trabajo para un
 agente de código (`title`, `problem`, `fix` en imperativo, con código cuando hace falta). El resultado
@@ -109,8 +114,24 @@ delta): tras arreglar y subir commits, «Revisar de nuevo» repasa lo que quede.
 «commits nuevos» cuando la PR avanza desde la revisión. Aplica el mismo tope de líneas que al equipo
 (`max_changed_lines`); una PR mayor se omite con el aviso correspondiente.
 
-Las PRs tuyas que ya no son borrador no salen aquí (ni en la lista del equipo: nadie se revisa a sí
-mismo en público). La CLI, `self-review`, acepta cualquier PR tuya, draft o no.
+La CLI, `self-review`, acepta cualquier PR tuya, draft o no.
+
+### Mis PRs publicadas: qué me han dicho, y contestar
+
+Debajo de los borradores, **Mis PRs publicadas** lista las tuyas que ya ve el equipo (no salen en
+la lista del equipo: nadie se revisa a sí mismo). Con una consulta GraphQL más por repo, cada una
+enseña quién la ha **aprobado** o ha **pedido cambios** (la última review con opinión de cada
+persona), cuántos comentarios te han dejado y cuántos son **nuevos** desde la última vez que los
+abriste (`state/seen.json`, como las respuestas), y cuántos hilos esperan respuesta. El botón de
+la cabecera lo resume: «Mis PRs · 4 · 2 nuevos». Los autores excluidos (bots) se ven pero no
+cuentan como nuevos.
+
+**Ver comentarios** (`#mias/repo/número/comentarios`) abre todo junto: las reviews con veredicto o
+con texto, los hilos sobre el código (primero los abiertos) y la conversación general. Desde ahí
+se contesta sin ir a GitHub: **Responder** en un hilo y **Comentar en la PR** para lo general, que
+es como se contesta a una review. Ojo: a diferencia de un borrador, esto **sale en GitHub al
+momento**, con tu cuenta. También se puede reaccionar con emoji, igual que en las respuestas.
+Sólo se contesta en PRs propias; el servidor lo comprueba.
 
 ### Después de publicar: respuestas y aprobación
 
@@ -153,7 +174,7 @@ publicar reviews con tu cuenta, así que sólo en redes de confianza. Las llamad
 | Ejecución | a demanda desde la web local (`server.py`); no hay cron ni launchd |
 | Publicación | siempre manual, tras ver el borrador |
 | Identidad | quien ejecuta: su sesión de `gh`; usuario, nombre y voz en `profile/` |
-| PRs elegibles | abiertas, no draft, autor ≠ yo, autor ∉ bots; en «Mis PRs», las mías en draft |
+| PRs elegibles | abiertas, no draft, autor ≠ yo, autor ∉ bots; en «Mis PRs», las mías: en draft para revisarlas, publicadas para ver y contestar comentarios |
 | Re-revisión | sólo el delta de commits desde la última revisión; si hubo force-push, la PR entera |
 | Tipo de review | los borradores salen siempre como `COMMENT`; `APPROVE` sólo a mano desde los botones «Aprobar» y «Aprobar sin publicar», y nunca request-changes |
 | Sin hallazgos | se descarta el borrador y se anota en el estado local |
@@ -233,6 +254,28 @@ equipo. `uatu.load_config()` hace el merge y `reload_config()` lo recarga en cal
 `~/.claude/settings.json` y cae a Haiku si no se le pasa `--model` explícito (comprobado el
 2026-11-04). `claude.max_budget_usd` sólo aplica si se factura por API.
 
+## Plantillas: cómo revisa UATU
+
+Lo que configura la revisión son las plantillas de `prompts/` (en git, las del equipo). El botón
+**Plantillas** de la cabecera (`#plantillas`) las enseña y deja editarlas:
+
+| Plantilla | Fichero | Qué controla |
+|---|---|---|
+| Revisión de PRs del equipo | `review-pr.md` | criterios, prioridades, qué no se comenta, voz, elogio, formato |
+| Revisión de mis PRs | `self-review.md` | la revisión propia y cómo se escribe cada punto para el agente |
+| Code Agreements | `code-agreements.json` | los acuerdos que se citan (se valida al guardar) |
+| Importar la voz / Probar la voz | `voice-from-history.md`, `voice-preview.md` | los dos prompts de Setup |
+
+**Guardar mi copia** no toca `prompts/`: escribe tu versión en `profile/prompts/<fichero>` (fuera de
+git) y desde ese momento UATU usa la tuya (`uatu.read_template`). **Volver a la del equipo** la
+borra. Tu copia sustituye entera a la del equipo, así que lo que el equipo cambie después no te
+llega: el panel avisa cuando la plantilla del equipo ha cambiado desde que hiciste la copia, y
+también si a la tuya le faltan `{{MARCADORES}}` que UATU rellena. Para proponer un cambio a todo
+el equipo, se edita `prompts/` y se sube a git, como siempre.
+
+El marcador `{{EXTRA_INSTRUCTIONS}}` es donde caen las indicaciones de «Revisar con
+indicaciones…»; si una copia no lo trae, la sección se añade al final del prompt.
+
 ## Voz de los comentarios
 
 Los comentarios salen con la cuenta de quien ejecuta y tienen que sonar a esa persona. La voz
@@ -289,7 +332,7 @@ equipo a mano, y deja `rule` como `Code Agreements › <título>`. Si un acuerdo
 en Notion, se actualiza su `anchor` en el JSON y ya; los anclajes se sacaron de los enlaces
 reales en comentarios de gofre y tortilla, porque la página no es pública y no se puede leer sin
 sesión. Para añadir una regla nueva basta con una entrada más en el JSON: el esquema de salida y
-el prompt la recogen solos.
+el prompt la recogen solos en la siguiente revisión, sin reiniciar.
 
 La review no lleva pie visible por defecto. Con `visible_signature` en `config.json`
 (p. ej. `"Revisado con UATU"`) se añade una línea al final del cuerpo de la review. El

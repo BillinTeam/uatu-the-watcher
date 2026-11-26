@@ -100,6 +100,10 @@
   button.danger { color: var(--bad); }
   button.danger:hover:not(:disabled) { border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent); }
   button.link { border: none; background: none; color: var(--accent); padding: 0; box-shadow: none !important; }
+  /* copiar un enlace a GitHub: un icono discreto pegado al enlace */
+  button.copy { border: none; background: none; padding: 0; margin-left: 5px; color: var(--muted); box-shadow: none !important; vertical-align: -2px; line-height: 1; min-height: 0; opacity: .65; }
+  button.copy:hover:not(:disabled) { color: var(--accent); opacity: 1; }
+  button.copy svg { display: block; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
   .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line);
           color: var(--muted); white-space: nowrap; background: color-mix(in srgb, var(--muted) 8%, transparent); }
   .pill.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 55%, transparent); background: color-mix(in srgb, var(--ok) 12%, transparent); }
@@ -282,6 +286,51 @@
   .agent { margin-top: 14px; }
   .agent .lead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin: 0 0 8px; }
   .agent textarea { font-size: 12.5px; }
+  /* ---------- botón partido: la acción de siempre y, a la derecha, el desplegable ---------- */
+  .split { display: flex; }
+  .split > button:first-child { flex: 1; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .split > button.caret { flex: none; width: 30px; padding-left: 0; padding-right: 0; margin-left: -1px;
+                          border-top-left-radius: 0; border-bottom-left-radius: 0; }
+  .split > button.caret svg { display: block; margin: 0 auto; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .split > button.caret.primary { margin-left: 0; border-left: 1px solid rgba(6,16,36,.28); }
+  .btnset .split > button { width: auto; }
+  .btnset .split > button.caret { width: 30px; }
+  .btnset .split + button.link { margin-top: 2px; }
+  .menu { position: fixed; z-index: 20; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px;
+          box-shadow: 0 14px 34px -14px rgba(0,0,0,.55); }
+  .menu button { display: block; width: 100%; text-align: left; border: none; background: none; padding: 7px 12px; border-radius: 7px; }
+  .menu button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: none; }
+  /* ---------- modal ---------- */
+  .overlay { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-start; justify-content: center; padding: 12vh 16px 16px;
+             background: rgba(4,8,22,.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  .dialog { position: relative; width: min(580px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px;
+            overflow: hidden; box-shadow: 0 30px 80px -30px rgba(0,0,0,.8); }
+  .dialog::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--nebula-2)); }
+  .dialog .ttl { font-weight: 600; font-size: 17px; line-height: 1.3; }
+  .dialog .sub { color: var(--muted); font-size: 12px; margin: 2px 0 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dialog label { display: block; font-size: 13px; margin-bottom: 6px; }
+  .dialog textarea { min-height: 130px; overflow: auto; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .dialog .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+  .dialog .row { display: flex; gap: 8px; align-items: center; margin-top: 16px; color: var(--muted); font-size: 12px; }
+  .dialog .row .spacer { flex: 1; }
+  .toast { z-index: 40; }
+  /* ---------- mis PRs publicadas: contestar a lo que me han dicho ---------- */
+  .reply { padding: 10px 14px; border-top: 1px solid var(--line-2); }
+  .reply.closed { padding: 7px 14px; font-size: 12px; }
+  .reply textarea { min-height: 72px; overflow: auto; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .reply .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .reply .row .spacer { flex: 1; }
+  .thread .text .said { margin-top: 6px; }
+  /* ---------- plantillas: cómo revisa UATU ---------- */
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .tabs button { display: flex; align-items: center; gap: 8px; }
+  .tabs button.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow); }
+  .tabs button .pill { font-size: 11px; padding: 1px 7px; }
+  .tpl .desc { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
+  .tpl textarea { min-height: 560px; overflow: auto; font-size: 12.5px; margin-top: 10px; }
+  .tpl details { margin-top: 10px; font-size: 13px; }
+  .tpl details summary { cursor: pointer; color: var(--accent); }
+  .tpl details pre { white-space: pre-wrap; font: 12px/1.5 var(--mono); color: var(--muted); background: var(--bg); border: 1px solid var(--line-2); border-radius: 8px; padding: 10px; max-height: 420px; overflow: auto; }
   pre.log { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font: 12px/1.5 var(--mono);
             max-height: 320px; overflow: auto; white-space: pre-wrap; color: var(--muted); }
   .oath { margin: 40px auto 0; text-align: center; color: var(--muted); font: italic 12px/1.5 var(--display); letter-spacing: .04em; opacity: .8; }
@@ -300,7 +349,7 @@
     h2 { margin: 18px 0 8px; font-size: 11px; }
     h3 { margin: 14px 0 6px; font-size: 11px; }
     button { min-height: 38px; padding: 6px 12px; }
-    button.link { min-height: 0; }
+    button.link, button.copy { min-height: 0; }
     /* la tabla pasa a tarjetas */
     table, tbody, tr, td { display: block; width: 100%; }
     thead { display: none; }
@@ -336,6 +385,9 @@
     .footer .spacer { display: none; }
     .footer button { flex: 1 1 30%; }
     .footer #btn-publish { flex: 1 1 100%; order: 3; }
+    .footer .split { flex: 1 1 30%; }
+    .overlay { padding-top: 70px; }
+    .reply .row { flex-wrap: wrap; }
     .toast { bottom: auto; top: 60px; }
     pre.log { font-size: 11px; max-height: 220px; }
     .oath { display: none; }
@@ -373,17 +425,24 @@
   <span class="sub" id="updated"></span>
   <button id="btn-refresh" onclick="refresh(true)">Actualizar</button>
   <button id="btn-review-all" onclick="reviewAll()">Revisar pendientes</button>
-  <button id="btn-mine" onclick="openMine()" title="Tus PRs en borrador: UATU las revisa y te prepara el texto para que un agente las arregle">Mis PRs</button>
+  <button id="btn-mine" onclick="openMine()" title="Tus PRs: las de borrador, que UATU revisa para ti, y las publicadas, con lo que te han comentado">Mis PRs</button>
   <button onclick="toggleLog()">Log</button>
+  <button onclick="openTemplates()" title="Cómo revisa UATU: los prompts y los Code Agreements, con tu copia personal">Plantillas</button>
   <button onclick="openSetup()" title="Quién eres y cómo suenas">Setup</button>
 </header>
 <main id="main"></main>
 <div class="toast" id="toast"></div>
+<div id="menu"></div>
+<div id="modal"></div>
 
 <script>
-const S = { prs: [], mine: [], jobs: {}, config: {}, generatedAt: null, error: null, picker: null,
+const S = { prs: [], mine: [], minePublished: [], jobs: {}, config: {}, generatedAt: null, error: null, picker: null,
             // mis PRs en borrador: la revisión propia abierta y el texto para el agente si se ha editado a mano
             self: null, selfText: null,
+            // mis PRs publicadas: lo que me han dicho en la abierta y en qué hilo estoy contestando (índice o null)
+            own: null, reply: null,
+            // plantillas ({list, cur}) y la modal de «Revisar con indicaciones…» ({repo, number, kind})
+            tpl: null, modal: null,
             view: 'list', draft: null, conv: null, showLog: false, showApproved: false, logLines: [], timer: null,
             ready: true, setup: null, setupTimer: null, setupConsumed: null,
             // código completo del borrador abierto: el diff, si se enseña, qué ficheros están desplegados
@@ -410,6 +469,28 @@ function toast(msg, bad) {
   t.textContent = msg; t.className = 'toast show' + (bad ? ' bad' : '');
   clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', bad ? 6000 : 2500);
 }
+// Copia al portapapeles y lo dice. Sin contexto seguro (http desde otro equipo) no hay clipboard
+// API: se prueba con un textarea temporal. Devuelve si se pudo.
+async function copyText(text, okMsg, failMsg) {
+  try { await navigator.clipboard.writeText(text); toast(okMsg); return true; }
+  catch (e) {
+    const t = document.createElement('textarea');
+    t.value = text; t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(t); t.focus(); t.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { /* sin soporte */ }
+    t.remove();
+    toast(ok ? okMsg : (failMsg || 'No se pudo copiar desde este navegador'), !ok);
+    return ok;
+  }
+}
+const COPY_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1.6"/><path d="M10.5 3V2.9A1.4 1.4 0 0 0 9.1 1.5H3.4A1.4 1.4 0 0 0 2 2.9v5.7A1.4 1.4 0 0 0 3.4 10h.1"/></svg>';
+function copyBtn(url) {
+  return `<button class="copy" data-url="${esc(url)}" onclick="event.preventDefault(); event.stopPropagation(); copyText(this.dataset.url, 'Enlace copiado')" title="Copiar el enlace" aria-label="Copiar el enlace">${COPY_ICON}</button>`;
+}
+// Enlace a GitHub con su botón de copiar al lado. `label` ya viene escapado.
+function ghLink(url, label, title) {
+  return `<a href="${esc(url)}" target="_blank" rel="noopener"${title ? ` title="${esc(title)}"` : ''}>${label}</a>${copyBtn(url)}`;
+}
 async function api(method, url, body) {
   const r = await fetch(url, { method, headers: body ? {'Content-Type': 'application/json'} : {},
                                body: body ? JSON.stringify(body) : undefined });
@@ -423,7 +504,7 @@ async function refresh(force) {
   const b = document.getElementById('btn-refresh'); b.disabled = true;
   try {
     const d = await api('GET', '/api/prs' + (force ? '?refresh=1' : ''));
-    Object.assign(S, { prs: d.prs, mine: d.mine || [], jobs: d.jobs, config: d.config, generatedAt: d.generated_at, error: null, ready: d.ready !== false });
+    Object.assign(S, { prs: d.prs, mine: d.mine || [], minePublished: d.mine_published || [], jobs: d.jobs, config: d.config, generatedAt: d.generated_at, error: null, ready: d.ready !== false });
   } catch (e) { S.error = e.message; }
   finally { b.disabled = false; }
   // Sin perfil completo no hay lista: todo pasa por Setup.
@@ -454,12 +535,71 @@ function schedule() {
 async function loadLog() { try { S.logLines = (await api('GET', '/api/log')).lines; } catch (e) {} }
 
 // ------------------------------------------------------------ acciones
-async function review(repo, number, full) {
+async function review(repo, number, full, notes) {
   try {
-    await api('POST', '/api/review', { repo, number, full: !!full });
+    await api('POST', '/api/review', { repo, number, full: !!full, notes: notes || '' });
     toast(`${repo}#${number} en cola`);
     await pollJobs();
   } catch (e) { toast(e.message, true); }
+}
+// Botón partido: a la izquierda la revisión de siempre; a la derecha, el desplegable con
+// «Revisar con indicaciones…». `kind`: 'full' (toda la PR), 'auto' (lo que toque: completa o delta)
+// o 'self' (una PR mía).
+function reviewSplit(label, cls, repo, number, kind, title, disabled) {
+  const main = kind === 'self' ? `selfReview('${repo}', ${number})` : `review('${repo}', ${number}, ${kind === 'full'})`;
+  const off = disabled ? 'disabled' : '';
+  return `<div class="split"><button class="${cls}" ${off} onclick="${main}" ${title ? `title="${esc(title)}"` : ''}>${label}</button>`
+    + `<button class="caret ${cls}" ${off} onclick="openReviewMenu(event, '${repo}', ${number}, '${kind}', '${label}')" title="Más formas de revisar" aria-label="Más formas de revisar" aria-haspopup="menu"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button></div>`;
+}
+// El menú va fuera de <main>, en posición fija bajo el botón: ni lo recorta la tabla ni lo borra el sondeo.
+function openReviewMenu(ev, repo, number, kind, label) {
+  ev.stopPropagation();
+  const el = document.getElementById('menu'), id = `${repo}#${number}`;
+  if (el.dataset.for === id) return closeMenu();
+  el.dataset.for = id;
+  el.innerHTML = `<div class="menu" role="menu"><button role="menuitem" onclick="openNotesModal('${repo}', ${number}, '${kind}', '${label}')">${label} con indicaciones…</button></div>`;
+  const m = el.firstElementChild, r = ev.currentTarget.parentElement.getBoundingClientRect();
+  m.style.minWidth = r.width + 'px';
+  const up = r.bottom + m.offsetHeight + 8 > window.innerHeight;
+  m.style.top = (up ? r.top - m.offsetHeight - 4 : r.bottom + 4) + 'px';
+  m.style.left = Math.max(8, r.right - m.offsetWidth) + 'px';
+}
+function closeMenu() { const el = document.getElementById('menu'); if (el.dataset.for) { el.innerHTML = ''; el.dataset.for = ''; } }
+document.addEventListener('click', closeMenu);
+window.addEventListener('scroll', closeMenu, true);
+window.addEventListener('resize', closeMenu);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); if (S.modal) closeModal(); } });
+// Modal para pedir una revisión con indicaciones: a qué prestar especial atención en esta PR.
+function openNotesModal(repo, number, kind, label) {
+  closeMenu();
+  const pr = [...S.prs, ...S.mine].find(p => p.repo === repo && p.number === number);
+  S.modal = { repo, number, kind };
+  document.getElementById('modal').innerHTML = `
+    <div class="overlay" onmousedown="if (event.target === this) closeModal()">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="ttl" id="modal-title">${label} con indicaciones</div>
+        <div class="sub">${esc(repo)}#${number}${pr ? ` · ${esc(pr.title)}` : ''}</div>
+        <label for="modal-notes">¿A qué quieres que preste especial atención en esta PR?</label>
+        <textarea id="modal-notes" maxlength="2000" placeholder="P. ej.: «mira bien la migración y que no se rompa el caso de las facturas sin cliente»"
+          onkeydown="if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submitNotes()"></textarea>
+        <p class="hint">Se suma a la revisión de siempre, sólo esta vez. Queda guardado con el resultado para que sepas qué pediste; no se publica en GitHub.</p>
+        <div class="row"><span>⌘↵ para enviar · Esc para cancelar</span><span class="spacer"></span>
+          <button onclick="closeModal()">Cancelar</button><button class="primary" onclick="submitNotes()">Revisar</button></div>
+      </div>
+    </div>`;
+  document.getElementById('modal-notes').focus();
+}
+function closeModal() { document.getElementById('modal').innerHTML = ''; S.modal = null; }
+async function submitNotes() {
+  const m = S.modal, t = document.getElementById('modal-notes'); if (!m || !t) return;
+  const notes = t.value.trim();
+  if (!notes) { toast('Escribe las indicaciones; para revisar sin ellas, cancela y pulsa el botón de siempre', true); t.focus(); return; }
+  closeModal();
+  if (m.kind === 'self') await selfReview(m.repo, m.number, notes); else await review(m.repo, m.number, m.kind === 'full', notes);
+}
+// Las indicaciones con las que se pidió una revisión, en la cabecera de su resultado.
+function notesBlock(notes) {
+  return notes ? `<div class="explain"><label class="rule">Indicaciones que diste para esta revisión · interno, no se publica</label><p class="what" style="white-space:pre-wrap">${esc(notes)}</p></div>` : '';
 }
 async function reviewAll() {
   const b = document.getElementById('btn-review-all'); b.disabled = true;
@@ -586,7 +726,7 @@ function renderDiff() {
     <div class="diffsec" id="diff">
       <p class="lead"><span>${df.files.length} fichero${df.files.length === 1 ? '' : 's'} · <span style="color:var(--ok)">+${df.additions}</span> <span style="color:var(--bad)">−${df.deletions}</span> · diff de la PR en <code>${df.head.slice(0, 10)}</code></span>
         ${ro ? '' : '<span>pasa por una línea añadida o de contexto y pulsa «+» para comentarla; GitHub no admite comentarios en las borradas</span>'}
-        <span class="spacer" style="flex:1"></span><a href="${esc(d.url)}/files" target="_blank" rel="noopener">ver en GitHub</a></p>
+        <span class="spacer" style="flex:1"></span>${ghLink(d.url + '/files', 'ver en GitHub')}</p>
       ${files || '<div class="empty">GitHub no devuelve cambios para este commit.</div>'}
     </div>`;
 }
@@ -614,21 +754,34 @@ async function approve(repo, number, fromConv) {
 // Las ocho reacciones de GitHub (mismo orden que uatu.REACTIONS).
 const REACTIONS = [['THUMBS_UP', '👍'], ['THUMBS_DOWN', '👎'], ['LAUGH', '😄'], ['HOORAY', '🎉'],
                    ['CONFUSED', '😕'], ['HEART', '❤️'], ['ROCKET', '🚀'], ['EYES', '👀']];
-// Repinta la conversación sin perder el scroll ni el mensaje de aprobación a medio escribir.
+// Repinta la conversación (la de una PR ajena o la de una mía) sin perder el scroll ni lo que
+// haya a medio escribir: el mensaje de aprobación, una respuesta, el comentario general.
 function repaintConv() {
-  const msg = document.getElementById('approve-msg'), text = msg ? msg.value : null, y = window.scrollY;
+  const keep = {}, y = window.scrollY;
+  document.querySelectorAll('#main textarea[id], #main input[id]').forEach(e => { keep[e.id] = e.value; });
   render(true);
-  const again = document.getElementById('approve-msg'); if (again && text !== null) again.value = text;
+  for (const [id, v] of Object.entries(keep)) { const e = document.getElementById(id); if (e) e.value = v; }
   window.scrollTo(0, y);
 }
+// La conversación que hay en pantalla: la de una PR mía o la de una PR que revisé.
+const convNow = () => S.view === 'own' ? S.own : S.conv;
 function togglePicker(nodeId) { S.picker = S.picker === nodeId ? null : nodeId; repaintConv(); }
 async function react(nodeId, content, on) {
   S.picker = null;
+  const c = convNow();
   try {
-    const d = await api('POST', `/api/prs/${S.conv.repo}/${S.conv.number}/react`, { comment: nodeId, content, on });
-    for (const t of S.conv.threads) for (const m of [t.comment, ...t.replies]) if (m.node_id === nodeId) m.reactions = d.reactions;
+    const d = await api('POST', `/api/prs/${c.repo}/${c.number}/react`, { comment: nodeId, content, on });
+    for (const m of [...c.threads.flatMap(t => [t.comment, ...t.replies]), ...(c.comments || [])]) if (m.node_id === nodeId) m.reactions = d.reactions;
     repaintConv();
   } catch (e) { toast(e.message, true); }
+}
+// Un mensaje de un hilo: quién, cuándo (enlace a GitHub), el texto y sus reacciones.
+function msgRow(m, isNew) {
+  return `
+      <div class="msg-row ${m.author === S.config.me ? 'me' : ''} ${isNew ? 'new' : ''}">
+        <div class="who"><b>${esc(m.author)}</b>${ghLink(m.url, esc(fmtWhen(m.at)), 'abrir en GitHub')}</div>
+        <div class="text">${md(m.body)}${reactionsBar(m)}</div>
+      </div>`;
 }
 function reactionsBar(m) {
   const chips = (m.reactions || []).map(r => `<button class="${r.me ? 'mine' : ''}" onclick="react('${m.node_id}', '${r.content}', ${!r.me})"
@@ -638,7 +791,18 @@ function reactionsBar(m) {
     : `<button class="more" onclick="togglePicker('${m.node_id}')" title="reaccionar">+</button>`;
   return `<div class="reacts">${chips.join('')}${picker}</div>`;
 }
-function backToList() { S.view = 'list'; S.draft = null; S.conv = null; S.self = null; S.selfText = null; history.replaceState(null, '', location.pathname); render(true); }
+// Salir de una vista con algo a medio escribir (una plantilla sin guardar, una respuesta) pide permiso.
+function canLeave() {
+  if (S.view === 'templates' && tplDirty()) return confirm('Tienes cambios sin guardar en la plantilla. ¿Salir y perderlos?');
+  if (S.view === 'own' && ['reply-text', 'general-text'].some(id => (document.getElementById(id) || {}).value))
+    return confirm('Tienes un comentario a medio escribir. ¿Salir y perderlo?');
+  return true;
+}
+function backToList() {
+  if (!canLeave()) return;
+  S.view = 'list'; S.draft = null; S.conv = null; S.self = null; S.selfText = null; S.own = null; S.reply = null;
+  history.replaceState(null, '', location.pathname); render(true);
+}
 
 function collectEdits() {
   const comments = [...document.querySelectorAll('.card[data-i]')].map(card => ({
@@ -710,10 +874,18 @@ function updateCount() {
   if (b) b.textContent = n ? `Publicar ${n} comentario${n === 1 ? '' : 's'}${withPraise ? ' + elogio' : ''}` : (withPraise ? 'Publicar sólo el elogio' : 'Publicar');
   const pc = document.getElementById('praise-card'); if (pc) pc.classList.toggle('off', !(po && po.checked));
 }
-async function toggleLog() { S.showLog = !S.showLog; if (S.showLog) await loadLog(); render(true); }
+// Abrir o cerrar el log repinta la vista: sin perder lo que haya a medio escribir en ella.
+async function toggleLog() {
+  S.showLog = !S.showLog; if (S.showLog) await loadLog();
+  if (S.view === 'draft') repaintDraft(); else if (S.view === 'setup') rerenderSetup(); else repaintConv();
+}
 
 // ------------------------------------------------------------ mis PRs: revisión propia para un agente
-function openMine() { S.view = 'mine'; S.self = null; S.selfText = null; history.replaceState(null, '', '#mias'); render(true); window.scrollTo(0, 0); }
+function openMine() {
+  if (!canLeave()) return;
+  S.view = 'mine'; S.self = null; S.selfText = null; S.own = null; S.reply = null;
+  history.replaceState(null, '', '#mias'); render(true); window.scrollTo(0, 0);
+}
 async function loadSelf(repo, number) {
   S.self = await api('GET', `/api/self/${repo}/${number}`); S.selfText = null;
 }
@@ -723,9 +895,9 @@ async function openSelf(repo, number) {
     S.view = 'self'; history.replaceState(null, '', `#mias/${repo}/${number}`); render(true); window.scrollTo(0, 0);
   } catch (e) { toast(e.message, true); }
 }
-async function selfReview(repo, number) {
+async function selfReview(repo, number, notes) {
   try {
-    await api('POST', '/api/self/review', { repo, number });
+    await api('POST', '/api/self/review', { repo, number, notes: notes || '' });
     toast(`${repo}#${number} en cola`);
     await pollJobs();
   } catch (e) { toast(e.message, true); }
@@ -743,13 +915,8 @@ async function toggleSelfFinding(i, on) {
 }
 async function copyAgentText() {
   const t = document.getElementById('agent-text'); if (!t) return;
-  try { await navigator.clipboard.writeText(t.value); toast('Texto copiado: pégaselo al agente'); }
-  catch (e) {
-    // sin contexto seguro (http desde otro equipo) no hay clipboard API
-    t.focus(); t.select();
-    const ok = document.execCommand && document.execCommand('copy');
-    toast(ok ? 'Texto copiado: pégaselo al agente' : 'No se pudo copiar: está seleccionado, copia con ⌘C', !ok);
-  }
+  const ok = await copyText(t.value, 'Texto copiado: pégaselo al agente', 'No se pudo copiar: está seleccionado, copia con ⌘C');
+  if (!ok) { t.focus(); t.select(); }
 }
 function selfStatusCell(pr) {
   const job = S.jobs[pr.key], rv = pr.review, out = [];
@@ -771,26 +938,210 @@ function selfActionsCell(pr) {
   const r = `'${pr.repo}', ${pr.number}`, out = [];
   if (pr.review) out.push(`<button class="primary" onclick="openSelf(${r})">Ver resultado</button>`);
   if (busy) out.push('<button disabled>Revisando…</button>');
-  else out.push(`<button class="${pr.review ? '' : 'primary'}" onclick="selfReview(${r})" title="Revisa la PR entera con Claude y prepara el texto para el agente">${pr.review ? 'Revisar de nuevo' : 'Revisar'}</button>`);
+  else out.push(reviewSplit(pr.review ? 'Revisar de nuevo' : 'Revisar', pr.review ? '' : 'primary', pr.repo, pr.number, 'self', 'Revisa la PR entera con Claude y prepara el texto para el agente'));
   return btnset(out);
 }
-function renderMine() {
-  const rows = S.mine || [], repos = (S.config.repos || []).join(', ');
-  let html = `<button class="link" onclick="backToList()">← Volver a la lista</button>
-    <h2>Mis PRs en borrador · ${rows.length}</h2>
-    <p style="margin:0 0 10px;color:var(--muted);font-size:13px">Tus PRs abiertas en modo draft en ${esc(repos)}. «Revisar» las pasa por Claude con las mismas normas que las del equipo y prepara un texto con lo que hay que arreglar, listo para pegárselo a un agente. Nada de esto llega a GitHub.</p>`;
-  if (!rows.length) return html + `<div class="empty quote"><em>«Ni siquiera el Vigilante puede observar lo que aún no existe.»</em>No tienes PRs en borrador en ${esc(repos)}. Las tuyas que ya están listas para revisión las mira el equipo, no UATU.</div>`;
-  html += `<table><thead><tr><th style="width:70px">PR</th><th>Título</th><th style="width:230px">Estado</th><th style="width:150px"></th></tr></thead><tbody>${rows.map(pr => `
+// Mis PRs ya publicadas: quién aprueba o pide cambios, cuánto me han dicho y cuánto no he visto.
+function ownStatusCell(pr) {
+  const a = pr.activity, r = `'${pr.repo}', ${pr.number}`, out = [];
+  if (!a) return '<span class="pill" title="No se pudo leer la conversación en GitHub; prueba con «Actualizar»">sin datos de GitHub</span>';
+  const who = list => list.length === 1 ? esc(list[0]) : `${list.length} personas`;
+  if (a.changes_requested.length) out.push(`<span class="pill bad" title="${esc(a.changes_requested.join(', '))}">cambios pedidos · ${who(a.changes_requested)}</span>`);
+  if (a.approved.length) out.push(`<span class="pill ok approved" title="${esc(a.approved.join(', '))}">aprobada · ${who(a.approved)}</span>`);
+  if (!a.changes_requested.length && !a.approved.length) out.push('<span class="pill">sin veredicto</span>');
+  if (a.comments) out.push(`<span class="pill click ${a.new ? 'accent' : ''}" onclick="openOwn(${r})" title="reviews, hilos y comentarios de otras personas">${a.comments} comentario${a.comments === 1 ? '' : 's'}${a.new ? ` · ${a.new} nuevo${a.new === 1 ? '' : 's'}` : ''}</span>`);
+  if (a.awaiting_me) out.push(`<span class="pill warn" title="hilos sin resolver donde la última palabra no es tuya">${a.awaiting_me} por contestar</span>`);
+  return out.join(' ');
+}
+const newOnMine = () => (S.minePublished || []).reduce((n, pr) => n + ((pr.activity && pr.activity.new) || 0), 0);
+function mineRow(pr, extra, status, actions) {
+  return `
       <tr>
-        <td class="num"><a href="${esc(pr.url)}" target="_blank" rel="noopener">${esc(pr.repo)}#${pr.number}</a></td>
+        <td class="num">${ghLink(pr.url, `${esc(pr.repo)}#${pr.number}`)}</td>
         <td><div class="title">${esc(pr.title)}</div>
             <div class="meta"><code>${esc(pr.head_ref)}</code> → ${esc(pr.base_ref)} ·
-                 <span style="color:var(--ok)">+${pr.additions}</span> <span style="color:var(--bad)">−${pr.deletions}</span> · ${fmtAgo(pr.updated_at)}</div>
-            ${pr.review && pr.review.overview ? `<div class="gist" title="Qué hace la PR, según la última revisión">${esc(pr.review.overview)}</div>` : ''}</td>
-        <td>${selfStatusCell(pr)}</td>
-        <td class="actions">${selfActionsCell(pr)}</td>
-      </tr>`).join('')}</tbody></table>`;
+                 <span style="color:var(--ok)">+${pr.additions}</span> <span style="color:var(--bad)">−${pr.deletions}</span> · ${fmtAgo(pr.updated_at)}</div>${extra}</td>
+        <td>${status}</td>
+        <td class="actions">${actions}</td>
+      </tr>`;
+}
+function renderMine() {
+  const drafts = S.mine || [], pub = S.minePublished || [], repos = (S.config.repos || []).join(', ');
+  const lead = text => `<p style="margin:0 0 10px;color:var(--muted);font-size:13px">${text}</p>`;
+  const table = rows => `<table><thead><tr><th style="width:70px">PR</th><th>Título</th><th style="width:230px">Estado</th><th style="width:150px"></th></tr></thead><tbody>${rows}</tbody></table>`;
+  let html = `<button class="link" onclick="backToList()">← Volver a la lista</button>
+    <h2>Mis PRs en borrador · ${drafts.length}</h2>
+    ${lead(`Tus PRs abiertas en modo draft en ${esc(repos)}. «Revisar» las pasa por Claude con las mismas normas que las del equipo y prepara un texto con lo que hay que arreglar, listo para pegárselo a un agente. Nada de esto llega a GitHub.`)}`;
+  html += drafts.length
+    ? table(drafts.map(pr => mineRow(pr,
+        pr.review && pr.review.overview ? `<div class="gist" title="Qué hace la PR, según la última revisión">${esc(pr.review.overview)}</div>` : '',
+        selfStatusCell(pr), selfActionsCell(pr))).join(''))
+    : `<div class="empty quote"><em>«Ni siquiera el Vigilante puede observar lo que aún no existe.»</em>No tienes PRs en borrador en ${esc(repos)}.</div>`;
+  html += `<h2>Mis PRs publicadas · ${pub.length}</h2>
+    ${lead('Las tuyas que ya ve el equipo: quién las ha aprobado o ha pedido cambios y qué te han comentado. En «Ver comentarios» lo lees todo y contestas sin salir de aquí.')}`;
+  html += pub.length
+    ? table(pub.map(pr => mineRow(pr, '', ownStatusCell(pr),
+        btnset([`<button class="${pr.activity && pr.activity.new ? 'primary' : ''}" onclick="openOwn('${pr.repo}', ${pr.number})">Ver comentarios</button>`]))).join(''))
+    : `<div class="empty">No tienes PRs publicadas abiertas en ${esc(repos)}.</div>`;
   return html;
+}
+
+// ------------------------------------------------------------ mis PRs publicadas: leer lo que me han dicho y contestar
+async function loadOwn(repo, number) { S.own = await api('GET', `/api/prs/${repo}/${number}/own`); }
+async function openOwn(repo, number) {
+  try {
+    await loadOwn(repo, number);
+    S.reply = null; S.picker = null;
+    S.view = 'own'; history.replaceState(null, '', `#mias/${repo}/${number}/comentarios`); render(true); window.scrollTo(0, 0);
+    refresh(false);  // al verlos dejan de ser «nuevos» en la lista
+  } catch (e) { toast(e.message, true); }
+}
+function openReply(i) { S.reply = i; repaintConv(); const t = document.getElementById('reply-text'); if (t) { t.value = ''; t.focus(); } }
+function closeReply() { S.reply = null; repaintConv(); }
+// Publica en GitHub y recarga la conversación. `clear` es el textarea que ya no hace falta conservar.
+async function publishOwn(btn, path, body, clear, okMsg) {
+  const c = S.own;
+  btn.disabled = true;
+  try {
+    await api('POST', `/api/prs/${c.repo}/${c.number}/${path}`, body);
+    const t = document.getElementById(clear); if (t) t.value = '';
+    S.reply = null;
+    await loadOwn(c.repo, c.number);
+    repaintConv(); toast(okMsg);
+    refresh(false);
+  } catch (e) { toast(e.message, true); btn.disabled = false; }
+}
+function sendReply(i, btn) {
+  const t = document.getElementById('reply-text');
+  if (!t || !t.value.trim()) return toast('Escribe la respuesta antes de publicarla', true);
+  publishOwn(btn, 'reply', { comment_id: S.own.threads[i].comment.id, body: t.value }, 'reply-text', 'Respuesta publicada en GitHub');
+}
+function sendGeneral(btn) {
+  const t = document.getElementById('general-text');
+  if (!t || !t.value.trim()) return toast('Escribe el comentario antes de publicarlo', true);
+  publishOwn(btn, 'comment', { body: t.value }, 'general-text', 'Comentario publicado en GitHub');
+}
+const REVIEW_STATES = { APPROVED: ['ok approved', 'aprobó'], CHANGES_REQUESTED: ['bad', 'pidió cambios'], DISMISSED: ['', 'review descartada'], COMMENTED: ['', 'comentó'] };
+function renderOwn() {
+  const c = S.own, s = c.summary, me = S.config.me, since = c.seen_until || '';
+  const isNew = m => m.author !== me && m.at > since;
+  const names = list => esc(list.join(', '));
+  const verdict = s.changes_requested.length
+    ? `<div class="banner warn">Cambios pedidos por ${names(s.changes_requested)}.${s.approved.length ? ` Aprobada por ${names(s.approved)}.` : ''}</div>`
+    : s.approved.length ? `<div class="banner ok">Aprobada por ${names(s.approved)}.</div>` : '';
+  let html = `
+    <button class="link" onclick="openMine()">← Volver a mis PRs</button>
+    <div class="draft-head" style="margin-top:10px">
+      <h2>${ghLink(c.url, `${esc(c.repo)}#${c.number}`)} · ${esc(c.title)}</h2>
+      <div class="meta"><span>tu PR${c.is_draft ? ' (en borrador)' : ''}</span><span><code>${esc(c.head_ref)}</code> → ${esc(c.base_ref)}</span>
+        <span>commit <code>${c.head.slice(0, 10)}</code></span>
+        <span>${s.comments} comentario${s.comments === 1 ? '' : 's'}${s.new ? ` · ${s.new} nuevo${s.new === 1 ? '' : 's'}` : ''} · ${s.awaiting_me} hilo${s.awaiting_me === 1 ? '' : 's'} por contestar</span></div>
+      ${verdict}
+    </div>`;
+  // 1) Reviews con veredicto o con texto (las demás son sólo el sobre de sus comentarios en el código).
+  const reviews = c.reviews.filter(r => r.body || r.state !== 'COMMENTED');
+  if (reviews.length) html += `
+    <div class="card thread">
+      <div class="bar"><span class="path" style="font-family:inherit">Reviews · lo que ha dicho cada persona</span></div>
+      ${reviews.map(r => { const [cls, label] = REVIEW_STATES[r.state] || ['', r.state.toLowerCase()]; return `
+      <div class="msg-row ${isNew(r) ? 'new' : ''}">
+        <div class="who"><b>${esc(r.author)}</b>${ghLink(r.url, esc(fmtWhen(r.at)), 'abrir en GitHub')}</div>
+        <div class="text"><span class="pill ${cls}">${label}</span>${r.body ? `<div class="said">${md(r.body)}</div>` : ''}</div>
+      </div>`; }).join('')}
+    </div>`;
+  // 2) Hilos sobre el código: primero los que siguen abiertos.
+  const order = c.threads.map((t, i) => i).sort((a, b) => c.threads[a].resolved - c.threads[b].resolved);
+  html += order.map(i => {
+    const t = c.threads[i];
+    const flags = [t.resolved ? '<span class="pill ok">resuelto</span>' : '', t.outdated ? '<span class="pill" title="el código comentado ha cambiado">obsoleto</span>' : '',
+                   t.awaiting_me ? '<span class="pill accent">por contestar</span>' : ''].join('');
+    const reply = S.reply === i
+      ? `<div class="reply"><textarea id="reply-text" placeholder="Tu respuesta en este hilo…" onkeydown="if (event.key === 'Escape') closeReply(); if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) sendReply(${i}, document.getElementById('btn-reply'))"></textarea>`
+        + `<div class="row"><span>Sale en GitHub al momento, como ${esc(me)}.</span><span class="spacer"></span><button onclick="closeReply()">Cancelar</button><button class="primary" id="btn-reply" onclick="sendReply(${i}, this)">Publicar respuesta</button></div></div>`
+      : `<div class="reply closed"><button class="link" onclick="openReply(${i})">Responder</button></div>`;
+    return `
+    <div class="card thread">
+      <div class="bar">
+        <span class="path">${ghLink(c.url + '/files', esc(t.path) + (t.line ? `:${t.line}` : ''))}</span>
+        <span class="flags">${flags}</span>
+      </div>
+      ${msgRow(t.comment, isNew(t.comment))}
+      ${t.replies.map(r => msgRow(r, isNew(r))).join('')}
+      ${reply}
+    </div>`;
+  }).join('');
+  // 3) Conversación general de la PR, con el cuadro para comentar.
+  html += `
+    <div class="card thread">
+      <div class="bar"><span class="path" style="font-family:inherit">Conversación general · ${c.comments.length} comentario${c.comments.length === 1 ? '' : 's'}</span></div>
+      ${c.comments.map(m => msgRow(m, isNew(m))).join('')}
+      <div class="reply"><textarea id="general-text" placeholder="Comentario general en la PR: aquí se contesta a una review o a otro comentario general…"></textarea>
+        <div class="row"><span>Sale en GitHub al momento, como ${esc(me)}.</span><span class="spacer"></span><button class="primary" onclick="sendGeneral(this)">Comentar en la PR</button></div></div>
+    </div>`;
+  return html;
+}
+
+// ------------------------------------------------------------ plantillas: cómo revisa UATU
+async function openTemplates(id) {
+  if (!canLeave()) return;
+  try {
+    const list = (await api('GET', '/api/templates')).templates;
+    const cur = await api('GET', `/api/templates/${id || (S.tpl && S.tpl.cur.id) || 'review'}`);
+    S.tpl = { list, cur };
+    S.view = 'templates'; history.replaceState(null, '', '#plantillas'); render(true); window.scrollTo(0, 0);
+  } catch (e) { toast(e.message, true); }
+}
+function tplDirty() { const t = document.getElementById('tpl-text'); return !!(t && S.tpl && t.value.trim() !== S.tpl.cur.content.trim()); }
+async function pickTemplate(id) {
+  if (id === S.tpl.cur.id) return;
+  if (tplDirty() && !confirm('Tienes cambios sin guardar en esta plantilla. ¿Cambiar y perderlos?')) return;
+  try { S.tpl.cur = await api('GET', `/api/templates/${id}`); render(true); }
+  catch (e) { toast(e.message, true); }
+}
+async function tplApply(cur, msg) {
+  S.tpl.cur = cur; S.tpl.list = (await api('GET', '/api/templates')).templates;
+  const y = window.scrollY; render(true); window.scrollTo(0, y); toast(msg);
+}
+async function saveTemplate() {
+  try {
+    const cur = await api('PUT', `/api/templates/${S.tpl.cur.id}`, { content: document.getElementById('tpl-text').value });
+    await tplApply(cur, cur.overridden ? 'Tu copia está guardada: UATU la usa desde la próxima revisión' : 'Es igual que la del equipo: no hay copia que guardar');
+  } catch (e) { toast(e.message, true); }
+}
+async function resetTemplate() {
+  const cur = S.tpl.cur;
+  if (!confirm(`¿Volver a la plantilla del equipo?\n\nSe borra tu copia de ${cur.file} y lo que hayas cambiado en ella.`)) return;
+  try { await tplApply(await api('DELETE', `/api/templates/${cur.id}`), 'Vuelves a usar la plantilla del equipo'); }
+  catch (e) { toast(e.message, true); }
+}
+function renderTemplates() {
+  const { list, cur } = S.tpl;
+  const tabs = list.map(t => `<button class="${t.id === cur.id ? 'on' : ''}" onclick="pickTemplate('${t.id}')" title="${esc(t.file)}">${esc(t.label)}<span class="pill ${t.overridden ? (t.team_changed ? 'warn' : 'accent') : ''}">${t.overridden ? 'tu copia' : 'equipo'}</span></button>`).join('');
+  return `
+    <button class="link" onclick="backToList()">← Volver a la lista</button>
+    <div class="tpl">
+    <div class="draft-head" style="margin-top:10px">
+      <h2>Plantillas · cómo revisa UATU</h2>
+      <div class="meta"><span>las del equipo viven en <code>prompts/</code>, en git</span><span>lo que cambies aquí se guarda como copia tuya en <code>profile/prompts/</code>, fuera de git</span></div>
+      <div class="tabs">${tabs}</div>
+    </div>
+    <div class="card">
+      <div class="bar"><span class="path">${esc(cur.file)}</span><span class="rule">${cur.overridden ? 'UATU está usando tu copia' : 'UATU está usando la del equipo'}</span></div>
+      <div class="body">
+        <p class="desc">${esc(cur.desc)} ${cur.kind === 'json' ? 'Tiene que seguir siendo JSON válido: se comprueba al guardar.' : 'Los <code>{{MARCADORES}}</code> los rellena UATU en cada revisión: no los quites.'}${cur.id === 'review' ? ' Tu voz no va aquí: se edita en Setup.' : ''}</p>
+        ${cur.team_changed ? `<div class="banner warn">El equipo ha cambiado esta plantilla después de que hicieras tu copia, y con tu copia esos cambios no te llegan. Compárala con la del equipo (abajo) y trae lo que te interese; al guardar, este aviso se quita.</div>` : ''}
+        ${cur.warnings.length ? `<div class="banner warn">A tu copia le faltan marcadores que UATU rellena: ${cur.warnings.map(w => `<code>${esc(w)}</code>`).join(', ')}. Sin ellos, esa información no le llega a Claude.</div>` : ''}
+        <textarea id="tpl-text" spellcheck="false">${esc(cur.content)}</textarea>
+        ${cur.overridden ? `<details><summary>Ver la plantilla del equipo (sólo lectura)</summary><pre>${esc(cur.team)}</pre></details>` : ''}
+      </div>
+    </div>
+    <div class="footer">
+      ${cur.overridden ? `<button class="danger" onclick="resetTemplate()">Volver a la del equipo</button>` : ''}
+      <span class="hint">${cur.overridden ? 'Tu copia sustituye entera a la del equipo: lo que el equipo cambie después no te llega hasta que vuelvas a la suya.' : 'Al guardar se crea tu copia; la plantilla del equipo no se toca.'}</span>
+      <span class="spacer"></span>
+      <button class="primary" onclick="saveTemplate()">Guardar mi copia</button>
+    </div>
+    </div>`;
 }
 function renderSelf() {
   const r = S.self, row = (S.mine || []).find(p => p.repo === r.repo && p.number === r.number);
@@ -800,13 +1151,14 @@ function renderSelf() {
   let html = `
     <button class="link" onclick="openMine()">← Volver a mis PRs</button>
     <div class="draft-head" style="margin-top:10px">
-      <h2><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.repo)}#${r.number}</a> · ${esc(r.title)}</h2>
+      <h2>${ghLink(r.url, `${esc(r.repo)}#${r.number}`)} · ${esc(r.title)}</h2>
       <div class="meta"><span>revisión propia</span><span><code>${esc(r.head_ref)}</code> → ${esc(r.base_ref)}</span>
         ${r.lines_changed != null ? `<span>${r.lines_changed} líneas</span>` : ''}<span>commit <code>${r.head.slice(0, 10)}</code></span>
         <span>generado ${esc(r.created_at)}</span>${c.cost_usd != null ? `<span>${c.turns} turnos · ${c.cost_usd.toFixed(2)} USD</span>` : ''}</div>
       ${busy ? '<div class="banner ok"><span class="pill accent busy">revisando de nuevo</span> cuando acabe, esta página se actualiza sola.</div>' : ''}
       ${stale && !busy ? `<div class="banner warn">La PR tiene commits nuevos desde esta revisión (<code>${row.head.slice(0, 10)}</code>). Lo que no hayas tocado sigue valiendo; «Revisar de nuevo» la repasa entera.</div>` : ''}
       ${r.overview ? `<div class="explain"><label class="rule">Qué hace esta PR · interno</label><p class="what">${md(r.overview)}</p></div>` : ''}
+      ${notesBlock(r.notes)}
     </div>`;
   if (!r.findings.length && !(r.general || []).length) html += `<div class="empty" style="margin-top:14px">Claude no encontró nada que arreglar. Si quieres una segunda pasada tras cambiar algo, «Revisar de nuevo».</div>`;
   html += r.findings.map((f, i) => {
@@ -815,7 +1167,7 @@ function renderSelf() {
     return `
     <div class="card ${f.enabled ? '' : 'off'}" data-f="${i}">
       <div class="bar">
-        <span class="path"><a href="${esc(r.url)}/files" target="_blank" rel="noopener">${esc(f.path)}</a>:${rng}</span>
+        <span class="path">${ghLink(r.url + '/files', `${esc(f.path)}:${rng}`)}</span>
         <span class="rule">${esc(f.severity)} · ${f.agreement_url ? `<a href="${esc(f.agreement_url)}" target="_blank" rel="noopener">${esc(f.rule)}</a>` : esc(f.rule)}</span>
         <label><input type="checkbox" ${f.enabled ? 'checked' : ''} onchange="toggleSelfFinding(${i}, this.checked)"> incluir</label>
       </div>
@@ -835,7 +1187,7 @@ function renderSelf() {
       <textarea id="agent-text" oninput="S.selfText = this.value; autosize(this)" spellcheck="false">${esc(S.selfText !== null ? S.selfText : r.text)}</textarea>
     </div>
     <div class="footer">
-      <button onclick="selfReview('${r.repo}', ${r.number})" ${busy ? 'disabled' : ''} title="Repasa la PR entera en su commit actual">Revisar de nuevo</button>
+      ${reviewSplit('Revisar de nuevo', '', r.repo, r.number, 'self', 'Repasa la PR entera en su commit actual', busy)}
       <span class="hint">Nada de esto llega a GitHub: la revisión es para ti y para el agente que arregle la PR.</span>
       <span class="spacer"></span>
       <button class="primary" onclick="copyAgentText()">Copiar el texto</button>
@@ -887,6 +1239,7 @@ function applySetupJob() {
   if (job.kind === 'preview') S.setup.preview = job.result;
 }
 async function openSetup(firstRun) {
+  if (!firstRun && !canLeave()) return;
   try {
     const s = await api('GET', '/api/setup');
     S.setup = { ...s, firstRun: !!firstRun, form: formFromProfile(s), preview: S.setup && S.setup.preview };
@@ -1021,14 +1374,16 @@ function render(force) {
   document.getElementById('updated').textContent = S.generatedAt ? `lista de ${S.generatedAt.slice(11, 16)}` : '';
   const main = document.getElementById('main');
   // En la vista de borrador no se repinta por el sondeo: se perdería el scroll y lo editado.
-  if ((S.view === 'draft' || S.view === 'conv' || S.view === 'setup') && !force && main.querySelector('.draft-head')) {
+  if (['draft', 'conv', 'setup', 'own', 'templates'].includes(S.view) && !force && main.querySelector('.draft-head')) {
     const l = main.querySelector('pre.log'); if (l) l.textContent = S.logLines.join('\n') || '(vacío)';
+    paintMineButton();
     return;
   }
   const y = window.scrollY;
   let html = S.view === 'draft' ? renderDraft() : S.view === 'conv' ? renderConversation() : S.view === 'setup' ? renderSetup()
-           : S.view === 'mine' ? renderMine() : S.view === 'self' ? renderSelf() : renderList();
-  const bm = document.getElementById('btn-mine'); if (bm) bm.textContent = `Mis PRs${S.mine.length ? ` · ${S.mine.length}` : ''}`;
+           : S.view === 'mine' ? renderMine() : S.view === 'self' ? renderSelf() : S.view === 'own' ? renderOwn()
+           : S.view === 'templates' ? renderTemplates() : renderList();
+  paintMineButton();
   if (S.showLog) html += `<h2>Log</h2><pre class="log">${esc(S.logLines.join('\n')) || '(vacío)'}</pre>`;
   main.innerHTML = html;
   if (S.view === 'draft') { updateCount(); main.querySelectorAll('textarea').forEach(autosize); }
@@ -1037,6 +1392,13 @@ function render(force) {
   if (!force) window.scrollTo(0, y);
 }
 
+// «Mis PRs · 4 · 2 nuevos»: cuántas tengo abiertas y cuántos comentarios me han dejado sin que los haya visto.
+function paintMineButton() {
+  const bm = document.getElementById('btn-mine'); if (!bm) return;
+  const n = S.mine.length + S.minePublished.length, fresh = newOnMine();
+  bm.textContent = `Mis PRs${n ? ` · ${n}` : ''}${fresh ? ` · ${fresh} nuevo${fresh === 1 ? '' : 's'}` : ''}`;
+  bm.style.borderColor = fresh ? 'var(--accent)' : '';
+}
 function approvalPill(pr) {
   const a = pr.approval; if (!a) return '';
   const after = a.sha && a.sha !== pr.head;
@@ -1079,11 +1441,11 @@ function actionsCell(pr) {
   if (d && d.status === 'pending') out.push(`<button class="primary" onclick="openDraft(${r})">Ver borrador</button>`);
   if (busy) { out.push(`<button disabled>Revisando…</button>`); return btnset(out); }
   if (pr.status === 'al-dia' && !(d && d.status === 'pending'))
-    out.push(`<button onclick="review(${r}, true)" title="Ignora la revisión anterior y revisa toda la PR">Revisar de nuevo</button>`);
+    out.push(reviewSplit('Revisar de nuevo', '', pr.repo, pr.number, 'full', 'Ignora la revisión anterior y revisa toda la PR'));
   else if (pr.status === 'nuevos-commits' || (d && d.stale))
-    out.push(`<button onclick="review(${r}, false)" title="Sólo los commits nuevos">Revisar delta</button>`);
+    out.push(reviewSplit('Revisar delta', '', pr.repo, pr.number, 'auto', 'Sólo los commits nuevos'));
   else if (!(d && d.status === 'pending'))
-    out.push(`<button class="primary" onclick="review(${r}, false)">Revisar</button>`);
+    out.push(reviewSplit('Revisar', 'primary', pr.repo, pr.number, 'auto'));
   // Aprobar aparece cuando UATU ya revisó el commit actual, o cuando han contestado a mis
   // comentarios aunque haya commits posteriores sin revisar; nunca si ya está aprobada.
   if (pr.can_approve) out.push(`<button class="ok" onclick="approve(${r})" title="${unreviewedCommits(pr) ? 'Review APPROVE sobre el commit actual, que UATU no ha revisado: te fías de las respuestas' : 'Review APPROVE sobre el commit actual'}">Aprobar</button>`);
@@ -1117,7 +1479,7 @@ function renderList() {
   const draftsHtml = `<h2>Revisadas sin publicar comentarios · ${drafts.length}</h2>` + (drafts.length ? `
     <table><tbody>${drafts.map(pr => `
       <tr>
-        <td class="num"><a href="${esc(pr.url)}" target="_blank" rel="noopener">${esc(pr.repo)}#${pr.number}</a></td>
+        <td class="num">${ghLink(pr.url, `${esc(pr.repo)}#${pr.number}`)}</td>
         <td><div class="title">${esc(pr.title)}</div>
             <div class="meta">${esc(pr.author)} · generado ${esc(pr.draft.created_at.slice(5, 16))}${pr.draft.cost_usd != null ? ` · ${pr.draft.cost_usd.toFixed(2)} USD` : ''}</div>${gistLine(pr)}</td>
         <td><span class="pill warn">${pr.draft.manual ? 'manual · ' : ''}${pr.draft.comments} de ${pr.draft.total} com.${pr.draft.mine ? ` (${pr.draft.mine} tuyo${pr.draft.mine === 1 ? '' : 's'})` : ''}${pr.draft.praise ? ' + elogio' : ''}${pr.draft.stale ? ' · obsoleto' : ''}</span></td>
@@ -1131,7 +1493,7 @@ function renderList() {
     <table><thead><tr><th style="width:70px">PR</th><th>Título</th><th style="width:230px">Estado</th><th style="width:150px"></th></tr></thead>
     <tbody>${published.map(pr => `
       <tr>
-        <td class="num"><a href="${esc(pr.url)}" target="_blank" rel="noopener">${esc(pr.repo)}#${pr.number}</a></td>
+        <td class="num">${ghLink(pr.url, `${esc(pr.repo)}#${pr.number}`)}</td>
         <td><div class="title">${esc(pr.title)}</div>
             <div class="meta">${esc(pr.author)} · publicados ${pr.last.findings} com. ${esc(fmtAgo(pr.last.at))} hasta <code>${esc(pr.last.sha.slice(0, 10))}</code></div>${gistLine(pr)}</td>
         <td>${statusCell(pr)}</td>
@@ -1146,7 +1508,7 @@ function renderList() {
     const rows = rest.filter(p => p.repo === repo);
     const body = rows.length ? rows.map(pr => `
       <tr>
-        <td class="num"><a href="${esc(pr.url)}" target="_blank" rel="noopener">#${pr.number}</a></td>
+        <td class="num">${ghLink(pr.url, `#${pr.number}`)}</td>
         <td><div class="title">${esc(pr.title)}</div>
             <div class="meta">${esc(pr.author)} · <code>${esc(pr.head_ref)}</code> → ${esc(pr.base_ref)} ·
                  <span style="color:var(--ok)">+${pr.additions}</span> <span style="color:var(--bad)">−${pr.deletions}</span> ·
@@ -1186,13 +1548,14 @@ function renderDraft() {
   let html = `
     <button class="link" onclick="backToList()">← Volver a la lista</button>
     <div class="draft-head" style="margin-top:10px">
-      <h2><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.repo)}#${d.number}</a> · ${esc(d.title)}</h2>
+      <h2>${ghLink(d.url, `${esc(d.repo)}#${d.number}`)} · ${esc(d.title)}</h2>
       <div class="meta"><span>${esc(d.author)}</span><span><code>${esc(d.head_ref)}</code> → ${esc(d.base_ref)}</span>
         <span>${scope}</span>${d.lines_changed != null ? `<span>${d.lines_changed} líneas</span>` : ''}<span>commit <code>${d.head.slice(0, 10)}</code></span>
         <span>${manual ? 'creado' : 'generado'} ${esc(d.created_at)}</span>${c.cost_usd != null ? `<span>${c.turns} turnos · ${c.cost_usd.toFixed(2)} USD</span>` : ''}${mine ? `<span>${mine} comentario${mine === 1 ? '' : 's'} tuyo${mine === 1 ? '' : 's'}</span>` : ''}</div>
       ${ro ? `<div class="banner ok">Este borrador ya está ${d.status === 'published' ? `publicado (${esc(d.published_at)}, ${d.published_comments} comentarios)` : `descartado (${esc(d.discarded_at)})`}. Sólo lectura.${d.status === 'published' ? ` <button class="link" onclick="openConversation('${d.repo}', ${d.number})">Ver respuestas</button>` : ''}</div>` : ''}
       ${!ro && stale ? `<div class="banner warn">La PR tiene commits nuevos desde que se generó este borrador. Puedes publicarlo igual (los comentarios se anclan al commit revisado) o volver a la lista y revisar el delta.</div>` : ''}
       ${renderExplanation(d.explanation)}
+      ${notesBlock(d.notes)}
       <div style="margin-top:12px"><label class="rule">Resumen (cuerpo de la review; normalmente vacío)</label>
         <textarea id="summary" ${ro ? 'readonly' : ''} style="min-height:44px" oninput="autosize(this)">${esc(d.summary)}</textarea></div>
       <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">${diffBtn}
@@ -1221,7 +1584,7 @@ function renderDraft() {
     return `
     <div class="card ${cm.enabled ? '' : 'off'}" data-i="${i}">
       <div class="bar">
-        <span class="path"><a href="${esc(d.url)}/files" target="_blank" rel="noopener">${esc(cm.path)}</a>:${rng}</span>
+        <span class="path">${ghLink(d.url + '/files', `${esc(cm.path)}:${rng}`)}</span>
         ${commentTag(cm)}
         ${cm.source === 'me' && !ro ? `<button class="link" style="font-size:12px" onclick="removeOwnComment(${i})">quitar</button>` : ''}
         <label><input type="checkbox" ${cm.enabled ? 'checked' : ''} ${ro ? 'disabled' : ''} onchange="toggleCard(${i})"> publicar</label>
@@ -1249,31 +1612,26 @@ function renderConversation() {
   let html = `
     <button class="link" onclick="backToList()">← Volver a la lista</button>
     <div class="draft-head" style="margin-top:10px">
-      <h2><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.repo)}#${c.number}</a> · ${esc(c.title)}</h2>
+      <h2>${ghLink(c.url, `${esc(c.repo)}#${c.number}`)} · ${esc(c.title)}</h2>
       <div class="meta"><span>${esc(c.author)}</span><span><code>${esc(c.head_ref)}</code> → ${esc(c.base_ref)}</span>
         <span>commit <code>${c.head.slice(0, 10)}</code></span>
         ${c.last ? `<span>revisada ${esc(c.last.at)} hasta <code>${c.last.sha.slice(0, 10)}</code></span>` : '<span>sin revisar por UATU</span>'}
         <span>${s.threads} hilo${s.threads === 1 ? '' : 's'} · ${s.replies} respuesta${s.replies === 1 ? '' : 's'}${s.new ? ` · ${s.new} nueva${s.new === 1 ? '' : 's'}` : ''} · ${s.awaiting_me} por contestar</span></div>
-      ${a ? `<div class="banner ok">Aprobada por ${esc(me)} el ${esc(fmtWhen(a.at))} en <code>${esc((a.sha || '').slice(0, 10))}</code>${a.sha && a.sha !== c.head ? '. Después han entrado commits nuevos.' : '.'} <a href="${esc(a.url)}" target="_blank" rel="noopener">ver en GitHub</a></div>` : ''}
+      ${a ? `<div class="banner ok">Aprobada por ${esc(me)} el ${esc(fmtWhen(a.at))} en <code>${esc((a.sha || '').slice(0, 10))}</code>${a.sha && a.sha !== c.head ? '. Después han entrado commits nuevos.' : '.'} ${ghLink(a.url, 'ver en GitHub')}</div>` : ''}
       ${!a && !c.can_approve ? `<div class="banner warn">No se puede aprobar todavía: ${esc(c.approve_blocked)}.</div>` : ''}
     </div>`;
   if (!c.threads.length) html += `<div class="empty" style="margin-top:14px">No hay hilos tuyos en esta PR.</div>`;
   html += c.threads.map(t => {
     const flags = [t.resolved ? '<span class="pill ok">resuelto</span>' : '', t.outdated ? '<span class="pill" title="el código comentado ha cambiado">obsoleto</span>' : '',
                    t.awaiting_me ? '<span class="pill accent">por contestar</span>' : ''].join('');
-    const row = (m, isNew) => `
-      <div class="msg-row ${m.author === me ? 'me' : ''} ${isNew ? 'new' : ''}">
-        <div class="who"><b>${esc(m.author)}</b><a href="${esc(m.url)}" target="_blank" rel="noopener" title="abrir en GitHub">${esc(fmtWhen(m.at))}</a></div>
-        <div class="text">${md(m.body)}${reactionsBar(m)}</div>
-      </div>`;
     return `
     <div class="card thread">
       <div class="bar">
-        <span class="path"><a href="${esc(c.url)}/files" target="_blank" rel="noopener">${esc(t.path)}</a>${t.line ? `:${t.line}` : ''}</span>
+        <span class="path">${ghLink(c.url + '/files', esc(t.path) + (t.line ? `:${t.line}` : ''))}</span>
         <span class="flags">${flags}</span>
       </div>
-      ${row(t.comment, false)}
-      ${t.replies.map(r => row(r, r.author !== me && r.at > (c.seen_until || ''))).join('')}
+      ${msgRow(t.comment, false)}
+      ${t.replies.map(r => msgRow(r, r.author !== me && r.at > (c.seen_until || ''))).join('')}
     </div>`;
   }).join('');
   html += `
@@ -1281,7 +1639,7 @@ function renderConversation() {
       ${c.can_approve
         ? `<div>Si las respuestas te convencen, aprueba desde aquí: sale como review <b>APPROVE</b> de ${esc(me)} sobre <code>${c.head.slice(0, 10)}</code>, ${unreviewedCommits(c) ? `que UATU <b>no ha revisado</b> (la última revisión llegó hasta <code>${c.last.sha.slice(0, 10)}</code>); si prefieres verlo antes, vuelve a la lista y pulsa «Revisar delta»` : 'el commit que UATU ya revisó'}.</div>
            <div class="row"><input id="approve-msg" placeholder="Mensaje opcional (p. ej. «Gracias por los cambios, LGTM»)"><button class="ok" onclick="approve('${c.repo}', ${c.number}, true)">Aprobar PR</button></div>`
-        : `<div style="color:var(--muted);font-size:13px">${a ? 'Ya está aprobada. ' : ''}Para contestar con texto a los hilos${a ? '' : ' o seguir la PR'}, ve a <a href="${esc(c.url)}" target="_blank" rel="noopener">GitHub</a>.</div>`}
+        : `<div style="color:var(--muted);font-size:13px">${a ? 'Ya está aprobada. ' : ''}Para contestar con texto a los hilos${a ? '' : ' o seguir la PR'}, ve a ${ghLink(c.url, 'GitHub')}.</div>`}
     </div>`;
   return html;
 }
@@ -1289,8 +1647,10 @@ function renderConversation() {
 refresh(true).then(() => {
   if (!S.ready) return;  // refresh ya ha abierto Setup
   if (location.hash === '#setup') return openSetup();
+  if (location.hash === '#plantillas') return openTemplates();
   if (location.hash === '#mias') return openMine();
-  const ms = location.hash.match(/^#mias\/([A-Za-z0-9._-]+)\/(\d+)$/);
+  const ms = location.hash.match(/^#mias\/([A-Za-z0-9._-]+)\/(\d+)(\/comentarios)?$/);
+  if (ms && ms[3]) return openOwn(ms[1], parseInt(ms[2], 10));
   if (ms) return openSelf(ms[1], parseInt(ms[2], 10));
   const m = location.hash.match(/^#([A-Za-z0-9._-]+)\/(\d+)(\/respuestas)?$/);
   if (m && m[3]) openConversation(m[1], parseInt(m[2], 10));

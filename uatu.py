@@ -6,19 +6,21 @@ ve y pulsa «Publicar» (web: `server.py`, o `uatu.py publish`).
 Uso:
   server.py [--port 8787]                   # interfaz web (lo habitual)
   uatu.py status                            # PRs candidatas y su estado
-  uatu.py review <repo> <pr> [--full] [--publish]
+  uatu.py review <repo> <pr> [--full] [--publish] [--notes "..."]
   uatu.py run [--repo gofre] [--max N]      # borradores para las pendientes
   uatu.py publish <repo> <pr>               # publica un borrador existente
   uatu.py replies <repo> <pr>               # respuestas a mis comentarios
   uatu.py approve <repo> <pr> [-m msg] [--discard-draft]  # APPROVE; --discard-draft aprueba sin publicar el borrador
-  uatu.py mine                              # mis PRs en borrador y su revisión propia
-  uatu.py self-review <repo> <pr> [--show] [-o fichero]  # revisa mi PR y escribe el texto para el agente
+  uatu.py mine                              # mis PRs: en borrador (revisión propia) y publicadas (qué me han dicho)
+  uatu.py self-review <repo> <pr> [--show] [-o fichero] [--notes "..."]  # revisa mi PR y escribe el texto para el agente
   uatu.py setup [--import-voice]            # comprobaciones y perfil personal (profile/)
 """
 import argparse
 import collections
+import copy
 import datetime as dt
 import fcntl
+import hashlib
 import json
 import platform
 import random
@@ -43,14 +45,27 @@ STATE_FILE = STATE_DIR / "reviewed.json"
 PRAISE_FILE = STATE_DIR / "praise.json"
 SEEN_FILE = STATE_DIR / "seen.json"   # última respuesta vista por PR, para marcar las nuevas
 SELF_DIR = STATE_DIR / "self"         # revisiones de mis propias PRs en borrador (texto para un agente)
-PROMPT_FILE = ROOT / "prompts" / "review-pr.md"
-SELF_PROMPT_FILE = ROOT / "prompts" / "self-review.md"
-VOICE_EXAMPLE_FILE = ROOT / "prompts" / "voice.example.md"
-VOICE_IMPORT_PROMPT = ROOT / "prompts" / "voice-from-history.md"
-VOICE_PREVIEW_PROMPT = ROOT / "prompts" / "voice-preview.md"
-AGREEMENTS_FILE = ROOT / "prompts" / "code-agreements.json"
-# Ids de los Code Agreements, para que el esquema de salida sólo admita los que existen.
-AGREEMENT_IDS = [a["id"] for a in json.loads(AGREEMENTS_FILE.read_text())["agreements"]]
+PROMPTS_DIR = ROOT / "prompts"                 # plantillas del equipo (en git)
+PROFILE_PROMPTS_DIR = PROFILE_DIR / "prompts"  # copias personales de esas plantillas (fuera de git)
+TEMPLATE_BASE_FILE = PROFILE_PROMPTS_DIR / ".base.json"  # sobre qué versión del equipo se editó cada copia
+VOICE_EXAMPLE_FILE = PROMPTS_DIR / "voice.example.md"
+# Lo que configura la revisión y se puede ver y editar desde la web (panel «Plantillas»). Quien
+# edita una guarda su copia en profile/prompts/ y UATU usa esa en lugar de la del equipo.
+TEMPLATES = {
+    "review": {"file": "review-pr.md", "kind": "md", "label": "Revisión de PRs del equipo",
+               "desc": "Cómo revisa UATU las PRs de los compañeros: criterios, prioridades, qué no hace, voz, elogio y formato."},
+    "self": {"file": "self-review.md", "kind": "md", "label": "Revisión de mis PRs",
+             "desc": "Cómo revisa tus PRs en borrador para sacar el texto que le pegas a un agente."},
+    "agreements": {"file": "code-agreements.json", "kind": "json", "label": "Code Agreements",
+                   "desc": "Los acuerdos del equipo que se citan en los comentarios: id, título, regla, ámbito y ancla en Notion."},
+    "voice-import": {"file": "voice-from-history.md", "kind": "md", "label": "Importar la voz",
+                     "desc": "El prompt de «Importar de GitHub» en Setup: destila tu voz de tus comentarios reales."},
+    "voice-preview": {"file": "voice-preview.md", "kind": "md", "label": "Probar la voz",
+                      "desc": "El prompt de «Probar voz» en Setup: redacta cuatro hallazgos fijos con tu voz."},
+}
+PLACEHOLDER_RE = re.compile(r"\{\{[A-Z_]+\}\}")
+EXTRA_SLOT = "{{EXTRA_INSTRUCTIONS}}"  # dónde caen las indicaciones de «Revisar con indicaciones…»
+MAX_NOTES = 2000
 
 MARKER_RE = re.compile(r"<!-- uatu sha=([0-9a-f]{7,40}) -->")
 SEVERITY_ORDER = {"must": 0, "should": 1, "nit": 2}
@@ -84,7 +99,7 @@ FINDINGS_SCHEMA = {
                     "line": {"type": "integer"},
                     "severity": {"type": "string", "enum": ["must", "should", "nit"]},
                     "rule": {"type": "string"},
-                    "agreement": {"type": "string", "enum": [""] + AGREEMENT_IDS},
+                    "agreement": {"type": "string"},
                     "body": {"type": "string"},
                 },
                 "required": ["path", "start_line", "line", "severity", "rule", "agreement", "body"],
@@ -110,7 +125,7 @@ SELF_SCHEMA = {
                     "line": {"type": "integer"},
                     "severity": {"type": "string", "enum": ["must", "should", "nit"]},
                     "rule": {"type": "string"},
-                    "agreement": {"type": "string", "enum": [""] + AGREEMENT_IDS},
+                    "agreement": {"type": "string"},
                     "title": {"type": "string"},
                     "problem": {"type": "string"},
                     "fix": {"type": "string"},
@@ -121,6 +136,14 @@ SELF_SCHEMA = {
     },
     "required": ["overview", "general", "findings"],
 }
+
+
+def with_agreement_ids(schema: dict) -> dict:
+    """El esquema con los ids de los Code Agreements vigentes, para que la salida sólo admita los
+    que existen. Se lee en cada revisión: un acuerdo recién añadido vale sin reiniciar."""
+    out = copy.deepcopy(schema)
+    out["properties"]["findings"]["items"]["properties"]["agreement"]["enum"] = [""] + list(load_agreements())
+    return out
 
 
 class Skip(Exception):
@@ -359,11 +382,6 @@ def list_candidates(repo: str) -> list:
     return [pr for pr in list_open(repo) if not pr["isDraft"] and pr["author"]["login"] not in excluded]
 
 
-def list_mine(repo: str) -> list:
-    """Mis PRs en borrador: las que reviso para mí, antes de pedir revisión al equipo."""
-    return [pr for pr in list_open(repo) if pr["isDraft"] and pr["author"]["login"] == ME]
-
-
 def get_pr(repo: str, number: int) -> dict:
     pr = gh_json(["pr", "view", str(number), "--json", PR_FIELDS], repo)
     pr["repo"] = repo
@@ -481,25 +499,34 @@ def my_approval(reviews: list):
     return {"at": last["submittedAt"], "sha": (last.get("commit") or {}).get("oid"), "url": last["url"]}
 
 
-def parse_threads(nodes: list) -> list:
-    """Los hilos que empiezan con un comentario mío, con sus respuestas."""
+def comment_item(c: dict) -> dict:
+    return {"id": c["databaseId"], "node_id": c["id"],
+            "author": (c.get("author") or {}).get("login") or "(borrado)",
+            "body": c["body"], "at": c["createdAt"], "url": c["url"],
+            "reactions": parse_reactions(c.get("reactionGroups"))}
+
+
+def parse_threads(nodes: list, mine_only: bool = True) -> list:
+    """Los hilos que empiezan con un comentario mío, con sus respuestas. Con `mine_only=False`
+    (mis propias PRs), todos: ahí los hilos los abren los demás."""
     threads = []
     for t in nodes:
         cs = t["comments"]["nodes"]
-        if not cs or (cs[0].get("author") or {}).get("login") != ME:
+        if not cs or (mine_only and (cs[0].get("author") or {}).get("login") != ME):
             continue
-        def item(c):
-            return {"id": c["databaseId"], "node_id": c["id"],
-                    "author": (c.get("author") or {}).get("login") or "(borrado)",
-                    "body": c["body"], "at": c["createdAt"], "url": c["url"],
-                    "reactions": parse_reactions(c.get("reactionGroups"))}
-        replies = [item(c) for c in cs[1:]]
+        items = [comment_item(c) for c in cs]
+        replies = items[1:]
+        if mine_only:
+            # alguien ha contestado y la última palabra no es mía: me toca mirar
+            awaiting = bool(replies) and replies[-1]["author"] != ME
+        else:
+            # en una PR mía también me toca cuando el hilo lo acaban de abrir; los bots no esperan a nadie
+            awaiting = items[-1]["author"] not in {ME, *CONFIG.get("exclude_authors", [])}
         threads.append({
             "id": t["id"], "path": t["path"], "line": t["line"] or t["originalLine"],
             "resolved": t["isResolved"], "outdated": t["isOutdated"],
-            "comment": item(cs[0]), "replies": replies,
-            # alguien ha contestado y la última palabra no es mía: me toca mirar
-            "awaiting_me": bool(replies) and replies[-1]["author"] != ME and not t["isResolved"],
+            "comment": items[0], "replies": replies,
+            "awaiting_me": awaiting and not t["isResolved"],
         })
     return threads
 
@@ -518,21 +545,24 @@ def conversation_summary(conv: dict, key: str, seen: dict) -> dict:
     }
 
 
+def query_prs(repo: str, numbers: list, name: str, fragment: str) -> list:
+    """Una sola consulta GraphQL con el fragmento `name` aplicado a cada PR de `numbers`."""
+    if not numbers:
+        return []
+    body = "\n".join(f"p{n}: pullRequest(number: {n}) {{ ...{name} }}" for n in numbers)
+    query = ("query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {\n"
+             f"{body}\n}} }}" + fragment)
+    data = gh_json(["api", "graphql", "-f", f"query={query}", "-F", f"owner={ORG}", "-F", f"name={repo}"])
+    return [pr for pr in ((data.get("data") or {}).get("repository") or {}).values() if pr]
+
+
 def fetch_conversations(repo: str, numbers: list, reactions: bool = False) -> dict:
     """Una sola consulta GraphQL por repo: mi aprobación y los hilos de mis comentarios
     en cada PR. Devuelve {número: {"approval", "threads", "head"}}. Con `reactions`
     trae también las reacciones de cada comentario (sólo para una PR, ver arriba)."""
-    if not numbers:
-        return {}
-    body = "\n".join(f"p{n}: pullRequest(number: {n}) {{ ...PR }}" for n in numbers)
     fragment = CONVERSATION_FRAGMENT % {"me": ME, "reactions": REACTIONS_FIELDS if reactions else ""}
-    query = ("query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {\n"
-             f"{body}\n}} }}" + fragment)
-    data = gh_json(["api", "graphql", "-f", f"query={query}", "-F", f"owner={ORG}", "-F", f"name={repo}"])
     out = {}
-    for pr in ((data.get("data") or {}).get("repository") or {}).values():
-        if not pr:
-            continue
+    for pr in query_prs(repo, numbers, "PR", fragment):
         out[pr["number"]] = {
             "head": pr["headRefOid"],
             "approval": my_approval(pr["reviews"]["nodes"]),
@@ -622,18 +652,145 @@ def approve_pr(repo: str, number: int, message: str = "", discard_pending: bool 
 
 
 def react(comment_node_id: str, content: str, on: bool) -> list:
-    """Pone o quita mi reacción en un comentario de review y devuelve cómo quedan sus
-    reacciones. Va por GraphQL porque quitar por REST exige saber el id de la reacción."""
+    """Pone o quita mi reacción en un comentario (de un hilo o general de la PR) y devuelve cómo
+    quedan sus reacciones. Va por GraphQL porque quitar por REST exige saber el id de la reacción."""
     if content not in REACTIONS:
         raise ValueError(f"reacción desconocida: {content}")
     mutation = "addReaction" if on else "removeReaction"
     query = ("mutation($id: ID!, $content: ReactionContent!) { %s(input: {subjectId: $id, content: $content}) {"
-             " subject { ... on PullRequestReviewComment { reactionGroups { content viewerHasReacted"
+             " subject { ... on Reactable { reactionGroups { content viewerHasReacted"
              " reactors(first: 10) { totalCount nodes { ... on User { login } } } } } } } }" % mutation)
     data = gh_json(["api", "graphql", "-f", f"query={query}", "-F", f"id={comment_node_id}", "-F", f"content={content}"])
     if data.get("errors"):
         raise RuntimeError(data["errors"][0].get("message") or "GitHub ha rechazado la reacción")
     return parse_reactions(data["data"][mutation]["subject"]["reactionGroups"])
+
+
+# ----------------------------------------------------------------- mis PRs publicadas: qué me han dicho
+
+# Todo lo que los demás dejan en una PR mía: las reviews (con su veredicto), los hilos sobre el
+# código y los comentarios generales. Como arriba, las reacciones sólo al abrir una PR.
+OWN_FRAGMENT = """
+fragment OWN on PullRequest {
+  number headRefOid reviewDecision
+  reviews(last: 50) { nodes { id databaseId author { login } state body submittedAt url } }
+  comments(last: 50) { nodes { id databaseId author { login } body createdAt url %(reactions)s } }
+  reviewThreads(first: 100) { nodes { id isResolved isOutdated path line originalLine
+    comments(first: 30) { nodes { id databaseId author { login } body createdAt url %(reactions)s } } } }
+}"""
+EMPTY_OWN = {"head": None, "decision": None, "reviews": [], "comments": [], "threads": []}
+
+
+def parse_reviews(nodes: list) -> list:
+    """Las reviews que otros han mandado, en orden. Fuera las mías y las que aún no se han enviado."""
+    out = []
+    for r in nodes:
+        author = (r.get("author") or {}).get("login") or "(borrado)"
+        if r["state"] == "PENDING" or author == ME or not r.get("submittedAt"):
+            continue
+        out.append({"id": r["databaseId"], "node_id": r["id"], "author": author, "state": r["state"],
+                    "body": MARKER_RE.sub("", r.get("body") or "").strip(), "at": r["submittedAt"], "url": r["url"]})
+    return out
+
+
+def review_verdicts(reviews: list) -> dict:
+    """Quién aprueba y quién pide cambios ahora mismo: la última review con opinión de cada uno."""
+    last = {}
+    for r in reviews:
+        if r["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
+            last[r["author"]] = r["state"]
+    return {"approved": sorted(a for a, st in last.items() if st == "APPROVED"),
+            "changes_requested": sorted(a for a, st in last.items() if st == "CHANGES_REQUESTED")}
+
+
+def own_activity(conv: dict) -> list:
+    """Cada cosa que otra persona ha dejado en mi PR: (autor, cuándo). Una review sin texto ni
+    veredicto no cuenta: es sólo el sobre de sus comentarios en el código, que ya se cuentan."""
+    acts = [(r["author"], r["at"]) for r in conv["reviews"] if r["body"] or r["state"] != "COMMENTED"]
+    acts += [(c["author"], c["at"]) for c in conv["comments"]]
+    acts += [(m["author"], m["at"]) for t in conv["threads"] for m in [t["comment"], *t["replies"]]]
+    return [a for a in acts if a[0] != ME]
+
+
+def own_summary(conv: dict, key: str, seen: dict) -> dict:
+    """Lo que la lista de mis PRs publicadas necesita: veredictos, cuánto me han dicho, cuánto
+    no he visto y cuántos hilos esperan respuesta. Los bots (autores excluidos) no cuentan."""
+    quiet = set(CONFIG.get("exclude_authors", []))
+    acts = [a for a in own_activity(conv) if a[0] not in quiet]
+    last_seen = seen.get(key, "")
+    return {
+        "decision": conv["decision"], **review_verdicts(conv["reviews"]),
+        "comments": len(acts), "new": sum(1 for a in acts if a[1] > last_seen),
+        "threads": len(conv["threads"]),
+        "awaiting_me": sum(1 for t in conv["threads"] if t["awaiting_me"]),
+        "unresolved": sum(1 for t in conv["threads"] if not t["resolved"]),
+        "last_activity_at": max((a[1] for a in own_activity(conv)), default=None),
+    }
+
+
+def fetch_own_conversations(repo: str, numbers: list, reactions: bool = False) -> dict:
+    """Una sola consulta GraphQL por repo con lo que hay en cada PR mía. Devuelve
+    {número: {"head", "decision", "reviews", "comments", "threads"}}."""
+    fragment = OWN_FRAGMENT % {"reactions": REACTIONS_FIELDS if reactions else ""}
+    out = {}
+    for pr in query_prs(repo, numbers, "OWN", fragment):
+        out[pr["number"]] = {
+            "head": pr["headRefOid"], "decision": pr.get("reviewDecision"),
+            "reviews": parse_reviews(pr["reviews"]["nodes"]),
+            "comments": [comment_item(c) for c in pr["comments"]["nodes"]],
+            "threads": parse_threads(pr["reviewThreads"]["nodes"], mine_only=False),
+        }
+    return out
+
+
+def own_pr(repo: str, number: int) -> dict:
+    """La PR, si es mía; si no, ValueError. Desde aquí sólo se contesta en las propias."""
+    pr = get_pr(repo, number)
+    if pr["author"]["login"] != ME:
+        raise ValueError(f"{state_key(repo, number)} es de {pr['author']['login']}, no tuya")
+    return pr
+
+
+def get_own_conversation(repo: str, number: int) -> dict:
+    """Todo lo que me han dicho en una PR mía, para verlo y contestar en la web; lo marca como visto."""
+    pr = own_pr(repo, number)
+    conv = fetch_own_conversations(repo, [number], reactions=True).get(number) or dict(EMPTY_OWN)
+    key = state_key(repo, number)
+    seen = load_seen()
+    summary = own_summary(conv, key, seen)
+    mark_seen(key, summary["last_activity_at"])
+    return {
+        "key": key, "repo": repo, "number": number, "title": pr["title"], "url": pr["url"],
+        "head": pr["headRefOid"], "head_ref": pr["headRefName"], "base_ref": pr["baseRefName"],
+        "is_draft": pr["isDraft"], **conv, "summary": summary,
+        "seen_until": seen.get(key),  # lo posterior es lo «nuevo» de esta visita
+    }
+
+
+def clean_reply(body) -> str:
+    body = str(body or "").strip()
+    if not body:
+        raise ValueError("el comentario está vacío")
+    return body
+
+
+def reply_thread(repo: str, number: int, comment_id: int, body: str) -> None:
+    """Contesta en un hilo de una PR mía. `comment_id` es el primer comentario del hilo: GitHub
+    sólo admite respuestas al comentario que lo abre. Sale al momento, con mi cuenta."""
+    body = clean_reply(body)
+    own_pr(repo, number)
+    sh(["gh", "api", "-X", "POST", f"repos/{ORG}/{repo}/pulls/{number}/comments/{int(comment_id)}/replies",
+        "--input", "-"], input_text=json.dumps({"body": body}))
+    log(f"{state_key(repo, number)}: respuesta publicada en el hilo {comment_id}")
+
+
+def comment_pr(repo: str, number: int, body: str) -> None:
+    """Deja un comentario general en una PR mía (así se contesta a una review o a otro general)."""
+    body = clean_reply(body)
+    own_pr(repo, number)
+    sh(["gh", "api", "-X", "POST", f"repos/{ORG}/{repo}/issues/{number}/comments", "--input", "-"],
+       input_text=json.dumps({"body": body}))
+    log(f"{state_key(repo, number)}: comentario general publicado")
 
 
 # ----------------------------------------------------------------- git
@@ -778,11 +935,174 @@ def code_context(repo_path: Path, path: str, start: int, end: int, around: int =
     return [{"n": n, "text": lines[n - 1], "hit": start <= n <= end} for n in range(a, b + 1)]
 
 
+# ----------------------------------------------------------------- plantillas
+
+def team_template_path(tid: str) -> Path:
+    return PROMPTS_DIR / TEMPLATES[tid]["file"]
+
+
+def own_template_path(tid: str) -> Path:
+    return PROFILE_PROMPTS_DIR / TEMPLATES[tid]["file"]
+
+
+def read_template(tid: str) -> str:
+    """La plantilla que se usa de verdad: la copia personal si existe; si no, la del equipo."""
+    own = own_template_path(tid)
+    return (own if own.exists() else team_template_path(tid)).read_text()
+
+
+def text_hash(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def load_template_bases() -> dict:
+    with STATE_LOCK:
+        return json.loads(TEMPLATE_BASE_FILE.read_text()) if TEMPLATE_BASE_FILE.exists() else {}
+
+
+def save_template_base(tid: str, value) -> None:
+    """Anota (o borra, con None) sobre qué versión de la plantilla del equipo se editó la copia."""
+    with STATE_LOCK:
+        bases = load_template_bases()
+        if value is None:
+            bases.pop(tid, None)
+        else:
+            bases[tid] = value
+        if bases:
+            PROFILE_PROMPTS_DIR.mkdir(parents=True, exist_ok=True)
+            TEMPLATE_BASE_FILE.write_text(json.dumps(bases, indent=2, sort_keys=True) + "\n")
+        elif TEMPLATE_BASE_FILE.exists():
+            TEMPLATE_BASE_FILE.unlink()
+        if PROFILE_PROMPTS_DIR.is_dir() and not any(PROFILE_PROMPTS_DIR.iterdir()):
+            PROFILE_PROMPTS_DIR.rmdir()  # sin copias no hace falta la carpeta
+
+
+def missing_placeholders(tid: str, content: str) -> list:
+    """Marcadores {{...}} que la plantilla del equipo rellena y la copia ya no trae. El de las
+    indicaciones extra no cuenta: si falta, la sección se añade al final."""
+    team = set(PLACEHOLDER_RE.findall(team_template_path(tid).read_text()))
+    return sorted(team - set(PLACEHOLDER_RE.findall(content)) - {EXTRA_SLOT})
+
+
+def template_info(tid: str, bases=None) -> dict:
+    t, own = TEMPLATES[tid], own_template_path(tid)
+    base = (load_template_bases() if bases is None else bases).get(tid)
+    overridden = own.exists()
+    return {"id": tid, "file": t["file"], "kind": t["kind"], "label": t["label"], "desc": t["desc"],
+            "overridden": overridden,
+            # el equipo ha tocado su plantilla después de que hicieras tu copia: no te llega
+            "team_changed": bool(overridden and base and base != text_hash(team_template_path(tid).read_text()))}
+
+
+def list_templates() -> list:
+    bases = load_template_bases()
+    return [template_info(tid, bases) for tid in TEMPLATES]
+
+
+def template_detail(tid: str) -> dict:
+    content = read_template(tid)
+    return {**template_info(tid), "content": content, "team": team_template_path(tid).read_text(),
+            "warnings": missing_placeholders(tid, content) if TEMPLATES[tid]["kind"] == "md" else [],
+            "own_path": str(own_template_path(tid))}
+
+
+def validate_agreements(content: str) -> None:
+    """El JSON de Code Agreements tiene que poder usarse tal cual; ValueError con el primer problema."""
+    try:
+        data = json.loads(content)
+    except json.JSONDecodeError as err:
+        raise ValueError(f"no es JSON válido: {err.msg} (línea {err.lineno})")
+    items = data.get("agreements") if isinstance(data, dict) else None
+    if not isinstance(items, list) or not items:
+        raise ValueError("hace falta una lista `agreements` con al menos un acuerdo")
+    seen = set()
+    for i, a in enumerate(items, 1):
+        if not isinstance(a, dict):
+            raise ValueError(f"el acuerdo {i} no es un objeto")
+        aid = a.get("id")
+        if not isinstance(aid, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", aid):
+            raise ValueError(f"el acuerdo {i} no tiene un `id` válido (letras, números, punto, guion)")
+        if aid in seen:
+            raise ValueError(f"el id `{aid}` está repetido")
+        seen.add(aid)
+        for key in ("title", "rule"):
+            if not isinstance(a.get(key), str) or not a[key].strip():
+                raise ValueError(f"al acuerdo `{aid}` le falta `{key}`")
+        if a.get("scope") not in (None, "front", "back"):
+            raise ValueError(f"el `scope` de `{aid}` tiene que ser null, \"front\" o \"back\"")
+        if a.get("anchor") is not None and not isinstance(a["anchor"], str):
+            raise ValueError(f"el `anchor` de `{aid}` tiene que ser texto")
+
+
+def save_template(tid: str, content: str) -> dict:
+    """Guarda la copia personal de una plantilla. Si queda igual que la del equipo no hay nada
+    que guardar y la copia se borra: se vuelve a seguir la del equipo."""
+    content = str(content or "").replace("\r\n", "\n").strip()
+    if not content:
+        raise ValueError("la plantilla está vacía; para dejar de usar tu copia, vuelve a la del equipo")
+    if TEMPLATES[tid]["kind"] == "json":
+        validate_agreements(content)
+    team = team_template_path(tid).read_text()
+    if content == team.strip():
+        return reset_template(tid)
+    PROFILE_PROMPTS_DIR.mkdir(parents=True, exist_ok=True)
+    own_template_path(tid).write_text(content + "\n")
+    save_template_base(tid, text_hash(team))
+    log(f"plantilla {TEMPLATES[tid]['file']}: copia personal guardada en {own_template_path(tid)}")
+    return template_detail(tid)
+
+
+def reset_template(tid: str) -> dict:
+    """Borra la copia personal: vuelve a usarse la plantilla del equipo."""
+    own = own_template_path(tid)
+    if own.exists():
+        own.unlink()
+        log(f"plantilla {TEMPLATES[tid]['file']}: copia personal borrada, vuelve la del equipo")
+    save_template_base(tid, None)
+    return template_detail(tid)
+
+
+def clean_notes(notes) -> str:
+    """Las indicaciones extra de una revisión, recortadas; ValueError si se pasan de largo."""
+    notes = str(notes or "").strip()
+    if len(notes) > MAX_NOTES:
+        raise ValueError(f"las indicaciones no pueden pasar de {MAX_NOTES} caracteres (van {len(notes)})")
+    return notes
+
+
+def extra_instructions(notes: str) -> str:
+    """Sección del prompt con lo que quien pide la revisión quiere mirar con lupa en esta PR."""
+    if not notes:
+        return ""
+    return (f"## Indicaciones de {reviewer_name()} para esta revisión\n\n"
+            f"{reviewer_name()}, que es quien te pide la revisión, quiere que en esta PR mires con especial "
+            "atención lo siguiente:\n\n"
+            f"<indicaciones>\n{notes}\n</indicaciones>\n\n"
+            "Es foco adicional, no un sustituto: revisa también todo lo demás, y las normas, lo que no haces y "
+            "el formato de la respuesta siguen igual. Si después de mirarlo no hay nada que decir sobre ello, "
+            "no fuerces un hallazgo.")
+
+
+def fill_template(tid: str, repl: dict, notes: str = "") -> str:
+    """La plantilla con sus marcadores sustituidos y, si las hay, las indicaciones extra en su
+    sitio (al final, si la plantilla no trae el marcador)."""
+    text = read_template(tid)
+    has_slot = EXTRA_SLOT in text
+    for k, v in repl.items():
+        text = text.replace(k, v)
+    extra = extra_instructions(notes)
+    if has_slot and not extra:
+        return text.replace(EXTRA_SLOT + "\n\n", "").replace(EXTRA_SLOT, "")
+    if has_slot:
+        return text.replace(EXTRA_SLOT, extra)
+    return f"{text.rstrip()}\n\n{extra}\n" if extra else text
+
+
 # ----------------------------------------------------------------- code agreements
 
 def load_agreements() -> dict:
-    """Acuerdos del equipo (prompts/code-agreements.json), por id."""
-    data = json.loads(AGREEMENTS_FILE.read_text())
+    """Acuerdos del equipo (code-agreements.json, o la copia personal), por id."""
+    data = json.loads(read_template("agreements"))
     return {a["id"]: a for a in data["agreements"]}
 
 
@@ -824,7 +1144,7 @@ def attach_agreement(finding: dict) -> dict:
 
 # ----------------------------------------------------------------- claude
 
-def render_prompt(pr: dict, head: str, diff_file: Path, delta_file: Path, mode: str, last_sha):
+def render_prompt(pr: dict, head: str, diff_file: Path, delta_file: Path, mode: str, last_sha, notes: str = ""):
     if mode == "full":
         mode_expl = "Es la PR completa: primera revisión."
     else:
@@ -841,10 +1161,7 @@ def render_prompt(pr: dict, head: str, diff_file: Path, delta_file: Path, mode: 
         "{{CODE_AGREEMENTS_URL}}": (CONFIG.get("code_agreements") or {}).get("url", ""),
         "{{REVIEWER_NAME}}": reviewer_name(), "{{VOICE}}": load_voice(),
     }
-    text = PROMPT_FILE.read_text()
-    for k, v in repl.items():
-        text = text.replace(k, v)
-    return text
+    return fill_template("review", repl, notes)
 
 
 def claude_error(res) -> RuntimeError:
@@ -866,7 +1183,7 @@ def run_claude(repo_path: Path, prompt: str, pr: dict, schema=None, tag: str = "
     cmd = [
         "claude", "-p", prompt,
         "--output-format", "json",
-        "--json-schema", json.dumps(schema or FINDINGS_SCHEMA),
+        "--json-schema", json.dumps(with_agreement_ids(schema or FINDINGS_SCHEMA)),
         "--permission-mode", "dontAsk",
         "--allowedTools", "Read", "Grep", "Glob",
         "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git blame:*)",
@@ -987,8 +1304,10 @@ def post_review(repo: str, number: int, payload: dict) -> None:
 
 # ----------------------------------------------------------------- flujo por PR
 
-def make_draft(pr: dict, force_full: bool = False) -> dict:
-    """Revisa la PR con claude y guarda el borrador. No publica ni toca el estado."""
+def make_draft(pr: dict, force_full: bool = False, notes: str = "") -> dict:
+    """Revisa la PR con claude y guarda el borrador. No publica ni toca el estado. `notes` son
+    las indicaciones extra de quien la pide: van al prompt y se guardan en el borrador."""
+    notes = clean_notes(notes)
     repo, number, head = pr["repo"], pr["number"], pr["headRefOid"]
     key = state_key(repo, number)
     last_sha = None if force_full else last_reviewed_sha(repo, number, load_state())
@@ -1021,8 +1340,9 @@ def make_draft(pr: dict, force_full: bool = False) -> dict:
         diff_file.write_text(full_diff)
         delta_file.write_text(delta_diff)
 
-        log(f"{key}: revisión {mode}, {changed} líneas, '{pr['title']}' por {pr['author']['login']}")
-        prompt = render_prompt(pr, head, diff_file, delta_file, mode, last_sha)
+        log(f"{key}: revisión {mode}, {changed} líneas, '{pr['title']}' por {pr['author']['login']}"
+            + (" · con indicaciones" if notes else ""))
+        prompt = render_prompt(pr, head, diff_file, delta_file, mode, last_sha, notes)
         result, meta = run_claude(repo_path, prompt, pr)
 
         # Los comentarios sólo pueden caer en líneas del diff de la PR; en delta,
@@ -1041,7 +1361,7 @@ def make_draft(pr: dict, force_full: bool = False) -> dict:
         "repo": repo, "number": number, "title": pr["title"], "author": pr["author"]["login"],
         "url": pr["url"], "head": head, "head_ref": pr["headRefName"], "base_ref": pr["baseRefName"],
         "mode": mode, "last_sha": last_sha, "lines_changed": changed,
-        "created_at": now(), "status": "pending",
+        "created_at": now(), "status": "pending", "notes": notes or None,
         "summary": (result.get("summary") or "").strip(),
         "explanation": clean_explanation(result.get("explanation")),
         "praise": None,
@@ -1200,22 +1520,35 @@ def self_summary(review: dict, head: str) -> dict:
     }
 
 
-def my_overview() -> list:
-    """Mis PRs en borrador en cada repo, con su revisión propia si la hay."""
-    rows = []
+def my_overview() -> tuple:
+    """Mis PRs abiertas en cada repo, en dos listas: las que están en borrador, con su revisión
+    propia si la hay, y las ya publicadas, con lo que me han dicho en ellas."""
+    seen = load_seen()
+    drafts, published = [], []
     for repo in CONFIG["repos"]:
-        for pr in list_mine(repo):
-            review = load_self(repo, pr["number"])
-            rows.append({
-                "key": state_key(repo, pr["number"]), "repo": repo, "number": pr["number"], "title": pr["title"],
+        mine = [pr for pr in list_open(repo) if pr["author"]["login"] == ME]
+        try:
+            convs = fetch_own_conversations(repo, [p["number"] for p in mine if not p["isDraft"]])
+        except Exception as exc:  # noqa: BLE001 — la lista sigue valiendo sin esta capa
+            log(f"{repo}: no se pudo leer los comentarios de tus PRs: {str(exc).strip().splitlines()[-1][:300]}")
+            convs = {}
+        for pr in mine:
+            key = state_key(repo, pr["number"])
+            row = {
+                "key": key, "repo": repo, "number": pr["number"], "title": pr["title"],
                 "url": pr["url"], "head": pr["headRefOid"], "head_ref": pr["headRefName"], "base_ref": pr["baseRefName"],
                 "updated_at": pr["updatedAt"], "additions": pr["additions"], "deletions": pr["deletions"],
-                "review": self_summary(review, pr["headRefOid"]) if review else None,
-            })
-    return rows
+            }
+            if pr["isDraft"]:
+                review = load_self(repo, pr["number"])
+                drafts.append({**row, "review": self_summary(review, pr["headRefOid"]) if review else None})
+            else:
+                conv = convs.get(pr["number"])
+                published.append({**row, "activity": own_summary(conv, key, seen) if conv else None})
+    return drafts, published
 
 
-def render_self_prompt(pr: dict, head: str, diff_file: Path) -> str:
+def render_self_prompt(pr: dict, head: str, diff_file: Path, notes: str = "") -> str:
     body = (pr.get("body") or "").strip() or "(sin descripción)"
     repl = {
         "{{REPO}}": pr["repo"], "{{PR_NUMBER}}": str(pr["number"]), "{{PR_TITLE}}": pr["title"],
@@ -1225,10 +1558,7 @@ def render_self_prompt(pr: dict, head: str, diff_file: Path) -> str:
         "{{CODE_AGREEMENTS_URL}}": (CONFIG.get("code_agreements") or {}).get("url", ""),
         "{{REVIEWER_NAME}}": reviewer_name(),
     }
-    text = SELF_PROMPT_FILE.read_text()
-    for k, v in repl.items():
-        text = text.replace(k, v)
-    return text
+    return fill_template("self", repl, notes)
 
 
 def with_agreement(finding: dict) -> dict:
@@ -1243,9 +1573,10 @@ def with_agreement(finding: dict) -> dict:
             "rule": f"Code Agreements › {agreement['title']}"}
 
 
-def self_review(pr: dict) -> dict:
+def self_review(pr: dict, notes: str = "") -> dict:
     """Revisa una PR mía (completa, siempre) con claude y guarda el resultado en state/self/.
-    No toca GitHub ni el estado de las revisiones del equipo."""
+    No toca GitHub ni el estado de las revisiones del equipo. `notes`: indicaciones extra."""
+    notes = clean_notes(notes)
     repo, number, head = pr["repo"], pr["number"], pr["headRefOid"]
     key = state_key(repo, number)
     STATE_DIR.mkdir(exist_ok=True)
@@ -1260,8 +1591,8 @@ def self_review(pr: dict) -> dict:
         WORK_DIR.mkdir(parents=True, exist_ok=True)
         diff_file = WORK_DIR / f"{repo}-{number}-self-full.diff"
         diff_file.write_text(full_diff)
-        log(f"{key}: revisión propia, {changed} líneas, '{pr['title']}'")
-        result, meta = run_claude(repo_path, render_self_prompt(pr, head, diff_file), pr, SELF_SCHEMA, "-self")
+        log(f"{key}: revisión propia, {changed} líneas, '{pr['title']}'" + (" · con indicaciones" if notes else ""))
+        result, meta = run_claude(repo_path, render_self_prompt(pr, head, diff_file, notes), pr, SELF_SCHEMA, "-self")
         in_diff = commentable_lines(full_diff)
         findings = []
         for f in result.get("findings", []):
@@ -1277,7 +1608,7 @@ def self_review(pr: dict) -> dict:
     review = {
         "repo": repo, "number": number, "title": pr["title"], "author": pr["author"]["login"],
         "url": pr["url"], "head": head, "head_ref": pr["headRefName"], "base_ref": pr["baseRefName"],
-        "lines_changed": changed, "created_at": now(),
+        "lines_changed": changed, "created_at": now(), "notes": notes or None,
         "overview": (result.get("overview") or "").strip(),
         "general": [str(g).strip() for g in (result.get("general") or []) if str(g).strip()],
         "findings": findings, "claude": meta,
@@ -1445,7 +1776,7 @@ def import_voice(me=None, name=None, repos=None) -> dict:
     lo revisa la persona y lo guarda desde Setup (o `setup --import-voice`)."""
     me = me or ME
     comments = fetch_my_comments(me, repos)
-    prompt = (VOICE_IMPORT_PROMPT.read_text()
+    prompt = (read_template("voice-import")
               .replace("{{REVIEWER_NAME}}", name or reviewer_name()).replace("{{ME}}", me or "")
               .replace("{{VOICE_EXAMPLE}}", VOICE_EXAMPLE_FILE.read_text().strip())
               .replace("{{COMMENTS}}", json.dumps(comments, ensure_ascii=False, indent=1)))
@@ -1455,7 +1786,7 @@ def import_voice(me=None, name=None, repos=None) -> dict:
 
 def preview_voice(voice: str, name=None) -> dict:
     """Cuatro hallazgos fijos redactados con esa voz: para probar el tono sin una revisión real."""
-    prompt = (VOICE_PREVIEW_PROMPT.read_text()
+    prompt = (read_template("voice-preview")
               .replace("{{REVIEWER_NAME}}", name or reviewer_name()).replace("{{VOICE}}", voice.strip()))
     text, meta = run_claude_text(prompt, "la prueba de voz")
     return {"preview": text, **meta}
@@ -1595,7 +1926,9 @@ def cmd_run(args) -> None:
 
 def cmd_review(args) -> None:
     try:
-        draft = make_draft(get_pr(args.repo, args.pr), force_full=args.full)
+        draft = make_draft(get_pr(args.repo, args.pr), force_full=args.full, notes=args.notes or "")
+    except ValueError as err:
+        sys.exit(f"{args.repo}#{args.pr}: {err}")
     except Skip as skip:
         log(f"{args.repo}#{args.pr}: se salta, {skip}")
         return
@@ -1670,16 +2003,26 @@ def cmd_setup(args) -> None:
 
 
 def cmd_mine(args) -> None:
-    """Mis PRs en borrador y el estado de su revisión propia."""
-    rows = my_overview()
-    if not rows:
-        print(f"no tienes PRs en borrador en {', '.join(CONFIG['repos'])}")
+    """Mis PRs: las que están en borrador, con su revisión propia, y las publicadas, con lo que
+    me han dicho en ellas."""
+    drafts, published = my_overview()
+    if not drafts and not published:
+        print(f"no tienes PRs abiertas en {', '.join(CONFIG['repos'])}")
         return
-    for r in rows:
+    for r in drafts:
         rv = r["review"]
         st = "sin revisar" if not rv else (f"{rv['findings']} puntos" + (f" + {rv['general']} generales" if rv["general"] else "")
                                            + f" · {rv['created_at'][:16]}" + (" · COMMITS NUEVOS" if rv["stale"] else ""))
-        print(f"{r['key']:<16} {st:<48} {r['title'][:50]}")
+        print(f"{r['key']:<16} borrador · {st:<48} {r['title'][:50]}")
+    for r in published:
+        a = r["activity"]
+        if not a:
+            st = "sin datos de GitHub"
+        else:
+            verdict = ("cambios pedidos por " + ", ".join(a["changes_requested"]) if a["changes_requested"]
+                       else "aprobada por " + ", ".join(a["approved"]) if a["approved"] else "sin revisar")
+            st = f"{verdict} · {a['comments']} com." + (f" ({a['new']} nuevos)" if a["new"] else "")
+        print(f"{r['key']:<16} publicada · {st:<47} {r['title'][:50]}")
 
 
 def cmd_self_review(args) -> None:
@@ -1693,7 +2036,9 @@ def cmd_self_review(args) -> None:
         if pr["author"]["login"] != ME:
             sys.exit(f"{args.repo}#{args.pr} es de {pr['author']['login']}, no tuya: para las del equipo usa `review`")
         try:
-            review = self_review(pr)
+            review = self_review(pr, args.notes or "")
+        except ValueError as err:
+            sys.exit(f"{args.repo}#{args.pr}: {err}")
         except Skip as skip:
             sys.exit(f"{args.repo}#{args.pr}: se salta, {skip}")
     text = agent_text(review)
@@ -1734,6 +2079,7 @@ def main() -> None:
     p.add_argument("pr", type=int)
     p.add_argument("--full", action="store_true", help="ignora la revisión anterior y revisa toda la PR")
     p.add_argument("--publish", action="store_true", help="publica el borrador sin pasar por la web")
+    p.add_argument("--notes", help="indicaciones extra para esta revisión: a qué prestar especial atención")
     p.set_defaults(fn=cmd_review)
     p = sub.add_parser("publish", help="publica un borrador existente")
     p.add_argument("repo")
@@ -1750,13 +2096,14 @@ def main() -> None:
     p.add_argument("repo")
     p.add_argument("pr", type=int)
     p.set_defaults(fn=cmd_replies)
-    p = sub.add_parser("mine", help="mis PRs en borrador y su revisión propia")
+    p = sub.add_parser("mine", help="mis PRs: las de borrador con su revisión propia y las publicadas con sus comentarios")
     p.set_defaults(fn=cmd_mine)
     p = sub.add_parser("self-review", help="revisa una PR mía en borrador y escribe el texto para que un agente la arregle")
     p.add_argument("repo")
     p.add_argument("pr", type=int)
     p.add_argument("--show", action="store_true", help="enseña la última revisión sin volver a revisar")
     p.add_argument("-o", "--out", help="escribe el texto en este fichero en vez de por consola")
+    p.add_argument("--notes", help="indicaciones extra para esta revisión: a qué prestar especial atención")
     p.set_defaults(fn=cmd_self_review)
     p = sub.add_parser("status", help="muestra el estado de cada PR candidata (APROBADA* = commits después del approve)")
     p.set_defaults(fn=cmd_status)
